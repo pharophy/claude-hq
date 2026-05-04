@@ -77,11 +77,17 @@ export class LaunchdService {
             task.status = 'running';
           }
         } else if (trimmed.startsWith('"LastExitStatus"')) {
-          const match = trimmed.match(/=\s*(\d+)/);
+          const match = trimmed.match(/=\s*(-?\d+)/);
           if (match) {
             task.lastExitCode = parseInt(match[1]);
           }
         }
+      }
+
+      // Read plist for working directory
+      const plist = await this.readPlist(label);
+      if (plist) {
+        task.workingDirectory = plist.WorkingDirectory;
       }
 
       return task as LaunchdTask;
@@ -90,23 +96,47 @@ export class LaunchdService {
     }
   }
 
+  async isTaskRunning(label: string): Promise<boolean> {
+    const status = await this.getTaskStatus(label);
+    return status?.status === 'running' && status.pid !== undefined;
+  }
+
   async startTask(label: string): Promise<{ success: boolean; message: string }> {
     try {
-      await execAsync(`launchctl start ${label}`);
+      // First check if task is loaded
+      const { stdout: listOut } = await execAsync('launchctl list');
+      const isLoaded = listOut.includes(label);
+
+      if (!isLoaded) {
+        // Try to load it first
+        const plistPath = path.join(os.homedir(), 'Library', 'LaunchAgents', `${label}.plist`);
+        try {
+          await execAsync(`launchctl load "${plistPath}"`);
+        } catch (loadError) {
+          const err = loadError as any;
+          return { success: false, message: `Task not loaded and failed to load: ${err.message}` };
+        }
+      }
+
+      const { stdout, stderr } = await execAsync(`launchctl start ${label}`);
+      console.log(`Started task ${label}:`, stdout, stderr);
       return { success: true, message: `Task ${label} started` };
     } catch (error) {
-      const err = error as Error;
-      return { success: false, message: err.message };
+      const err = error as any;
+      console.error(`Failed to start task ${label}:`, err);
+      return { success: false, message: `Failed to start: ${err.message || err.stderr || 'Unknown error'}` };
     }
   }
 
   async stopTask(label: string): Promise<{ success: boolean; message: string }> {
     try {
-      await execAsync(`launchctl stop ${label}`);
+      const { stdout, stderr } = await execAsync(`launchctl stop ${label}`);
+      console.log(`Stopped task ${label}:`, stdout, stderr);
       return { success: true, message: `Task ${label} stopped` };
     } catch (error) {
-      const err = error as Error;
-      return { success: false, message: err.message };
+      const err = error as any;
+      console.error(`Failed to stop task ${label}:`, err);
+      return { success: false, message: `Failed to stop: ${err.message || err.stderr || 'Unknown error'}` };
     }
   }
 

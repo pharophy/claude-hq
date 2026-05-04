@@ -394,38 +394,64 @@ export class AdminServer {
       }
     });
 
-    this.app.get('/api/errors', (req: Request, res: Response) => {
+    this.app.get('/api/errors', async (req: Request, res: Response) => {
       try {
-        const page = parseInt(req.query.page as string) || 1;
-        const pageSize = parseInt(req.query.pageSize as string) || 50;
-        const { taskLabel, startDate, endDate, dismissed } = req.query;
+        // Get last 5 runs from ALL launchd tasks
+        const tasks = await this.launchdService.listTasks();
+        const allRuns: any[] = [];
 
-        const filters = {
-          taskLabel: taskLabel as string | undefined,
-          startDate: startDate ? new Date(startDate as string) : undefined,
-          endDate: endDate ? new Date(endDate as string) : undefined,
-          dismissed: dismissed === 'true' ? true : dismissed === 'false' ? false : undefined,
-        };
+        for (const task of tasks) {
+          const logs = await this.launchdService.getTaskLogs(task.label);
+          // Take last 5 runs
+          const recentRuns = logs.slice(0, 5);
+          allRuns.push(...recentRuns.map(log => ({
+            id: `${log.taskLabel}-${log.runId}`,
+            taskLabel: log.taskLabel,
+            runId: log.runId,
+            timestamp: log.timestamp || new Date(),
+            exitCode: log.exitCode || 0,
+            stderrExcerpt: log.stderr?.slice(-500),
+            stdoutExcerpt: log.stdout?.slice(-200),
+            dismissed: false,
+          })));
+        }
 
-        const result = this.errorDb.getErrors(filters, page, pageSize);
-        res.json(result);
+        // Sort by timestamp descending
+        allRuns.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+        res.json({ errors: allRuns, total: allRuns.length });
       } catch (error) {
         console.error('Error fetching errors:', error);
         res.status(500).json({ error: 'Failed to fetch errors' });
       }
     });
 
-    this.app.get('/api/errors/grouped', (req: Request, res: Response) => {
+    this.app.get('/api/errors/grouped', async (req: Request, res: Response) => {
       try {
-        const { startDate, endDate, dismissed } = req.query;
+        // Get last 5 runs from ALL launchd tasks and group by task
+        const tasks = await this.launchdService.listTasks();
+        const groups: any[] = [];
 
-        const filters = {
-          startDate: startDate ? new Date(startDate as string) : undefined,
-          endDate: endDate ? new Date(endDate as string) : undefined,
-          dismissed: dismissed === 'true' ? true : dismissed === 'false' ? false : undefined,
-        };
+        for (const task of tasks) {
+          const logs = await this.launchdService.getTaskLogs(task.label);
+          const recentRuns = logs.slice(0, 5);
 
-        const groups = this.errorDb.getErrorsGroupedByTask(filters);
+          if (recentRuns.length > 0) {
+            const errorCount = recentRuns.filter(log => log.exitCode !== 0).length;
+            const failureRate = `${Math.round((errorCount / recentRuns.length) * 100)}%`;
+
+            groups.push({
+              taskLabel: task.label,
+              errorCount: recentRuns.length, // Show total runs, not just errors
+              failureRate,
+              latestError: recentRuns[0].timestamp || new Date(),
+            });
+          }
+        }
+
+        // Sort by latest run
+        groups.sort((a, b) => new Date(b.latestError).getTime() - new Date(a.latestError).getTime());
+
         res.json({ groups });
       } catch (error) {
         console.error('Error fetching grouped errors:', error);

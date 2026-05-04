@@ -42,7 +42,7 @@ export function SessionList() {
 
   useEffect(() => {
     loadHistory();
-  }, [page, activeSessions]);
+  }, [page]);
 
   async function loadSessions() {
     try {
@@ -122,9 +122,7 @@ export function SessionList() {
         setTotal(folderFiltered.length);
       }
 
-      // Filter out sessions that are currently active
-      const activeIds = new Set(activeSessions.map(s => s.id));
-      setHistorySessions(allSessions.filter(s => !activeIds.has(s.id)));
+      setHistorySessions(allSessions);
     } catch (error) {
       console.error('Failed to load history:', error);
     }
@@ -161,7 +159,7 @@ export function SessionList() {
   }
 
   function handleResume(session: Session) {
-    const command = `cd "${session.workingDirectory}" && claude`;
+    const command = `claude resume ${session.id}`;
     navigator.clipboard.writeText(command).then(() => {
       alert(`Command copied!\n\n${command}`);
     });
@@ -176,8 +174,12 @@ export function SessionList() {
     ? activeSessions
     : activeSessions.filter(s => getShortPath(s.workingDirectory) === selectedFolder);
 
-  // History is already filtered and paginated in loadHistory()
-  const filteredHistorySessions = historySessions;
+  // Filter active sessions from history display (computed, not fetched)
+  const displayedHistory = historySessions.filter(
+    s => !activeSessions.some(active => active.id === s.id)
+  );
+
+  const filteredHistorySessions = displayedHistory;
 
   const renderSession = (session: Session, isActive: boolean = false) => (
     <div key={session.id} className="bg-white border rounded-lg p-4 hover:border-gray-300 transition-colors">

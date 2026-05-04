@@ -70,7 +70,14 @@ export function TaskList() {
             <div key={task.label} className="bg-white shadow rounded-lg p-4">
               <div className="flex justify-between items-start">
                 <div className="flex-1">
-                  <h3 className="font-semibold">{task.label}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold">{task.label}</h3>
+                    {task.status === 'running' && task.pid && (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        Running (PID: {task.pid})
+                      </span>
+                    )}
+                  </div>
                   <p className="text-sm text-gray-600">Status: {task.status}</p>
                   {task.workingDirectory && (
                     <p className="text-sm text-gray-600">Directory: {task.workingDirectory}</p>

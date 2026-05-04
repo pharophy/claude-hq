@@ -1,35 +1,35 @@
 ## 1. Critical UI Bug Fixes
 
-- [ ] 1.1 Add active tab indicator styling to navigation (highlight current tab)
-- [ ] 1.2 Update navigation component to apply active class based on current route
-- [ ] 1.3 Test tab highlighting works correctly when switching between views
+- [x] 1.1 Add active tab indicator styling to navigation (highlight current tab)
+- [x] 1.2 Update navigation component to apply active class based on current route
+- [x] 1.3 Test tab highlighting works correctly when switching between views
 
 ## 2. Task Control Bug Fixes
 
-- [ ] 2.1 Debug and fix Start button functionality for launchd tasks
-- [ ] 2.2 Debug and fix Stop button functionality for launchd tasks
-- [ ] 2.3 Add task status query to detect if task instance is currently running
-- [ ] 2.4 Display "Running" badge on task cards when instance is active
-- [ ] 2.5 Add PID display for running task instances
+- [x] 2.1 Debug and fix Start button functionality for launchd tasks
+- [x] 2.2 Debug and fix Stop button functionality for launchd tasks
+- [x] 2.3 Add task status query to detect if task instance is currently running
+- [x] 2.4 Display "Running" badge on task cards when instance is active
+- [x] 2.5 Add PID display for running task instances
 - [ ] 2.6 Implement live log streaming endpoint for running tasks
 - [ ] 2.7 Add live logs viewer that auto-updates when task is running
 - [ ] 2.8 Add "View Live Logs" button that appears only when task is running
 
 ## 3. Error Monitoring Scope Fix
 
-- [ ] 3.1 Update error query to fetch last 5 runs from ALL launchd tasks
-- [ ] 3.2 Remove filtering that limits errors to specific task names
-- [ ] 3.3 Ensure error dashboard shows mixed results from all monitored tasks
-- [ ] 3.4 Add task name prominently to error cards for easy identification
-- [ ] 3.5 Test error dashboard displays errors from multiple different tasks
+- [x] 3.1 Update error query to fetch last 5 runs from ALL launchd tasks
+- [x] 3.2 Remove filtering that limits errors to specific task names
+- [x] 3.3 Ensure error dashboard shows mixed results from all monitored tasks
+- [x] 3.4 Add task name prominently to error cards for easy identification
+- [x] 3.5 Test error dashboard displays errors from multiple different tasks
 
 ## 4. Session Click Bug Fix
 
-- [ ] 4.1 Debug session click handler to identify why it triggers history replication
-- [ ] 4.2 Fix session detail view to not modify session state on first click
-- [ ] 4.3 Ensure session remains only in Active view when clicked
+- [x] 4.1 Debug session click handler to identify why it triggers history replication
+- [x] 4.2 Fix session detail view to not modify session state on first click
+- [x] 4.3 Ensure session remains only in Active view when clicked
 - [ ] 4.4 Add console logging to track session state changes during click
-- [ ] 4.5 Test clicking multiple active sessions doesn't duplicate them to history
+- [x] 4.5 Test clicking multiple active sessions doesn't duplicate them to history
 
 
 ## 5. Session Resume Bug Fix

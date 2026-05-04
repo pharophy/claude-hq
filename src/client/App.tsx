@@ -1,9 +1,14 @@
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, NavLink } from 'react-router-dom';
 import { SessionList } from './components/SessionList';
 import { TaskList } from './components/TaskList';
 import { ErrorDashboard } from './components/ErrorDashboard';
 
 function App() {
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    isActive
+      ? "border-indigo-500 text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
+      : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium";
+
   return (
     <div className="min-h-screen bg-gray-100">
       <nav className="bg-white shadow-sm">
@@ -14,24 +19,25 @@ function App() {
                 <h1 className="text-xl font-bold">Claude Code Admin</h1>
               </div>
               <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
-                <Link
+                <NavLink
                   to="/"
-                  className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
+                  end
+                  className={navLinkClass}
                 >
                   Sessions
-                </Link>
-                <Link
+                </NavLink>
+                <NavLink
                   to="/tasks"
-                  className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
+                  className={navLinkClass}
                 >
                   Tasks
-                </Link>
-                <Link
+                </NavLink>
+                <NavLink
                   to="/errors"
-                  className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
+                  className={navLinkClass}
                 >
                   Errors
-                </Link>
+                </NavLink>
               </div>
             </div>
           </div>

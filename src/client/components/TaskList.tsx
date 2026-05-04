@@ -7,10 +7,28 @@ export function TaskList() {
   const [expandedTask, setExpandedTask] = useState<string | null>(null);
   const [logs, setLogs] = useState<Record<string, any[]>>({});
   const [loadingLogs, setLoadingLogs] = useState<Record<string, boolean>>({});
+  const [controllingTask, setControllingTask] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     loadTasks();
+    // Poll for task status updates every 2 seconds
+    const interval = setInterval(loadTasks, 2000);
+    return () => clearInterval(interval);
   }, []);
+
+  // Auto-refresh logs for running tasks
+  useEffect(() => {
+    const runningTasks = tasks.filter(t => t.status === 'running' && expandedTask === t.label);
+    if (runningTasks.length === 0) return;
+
+    const interval = setInterval(() => {
+      runningTasks.forEach(task => {
+        loadTaskLogs(task.label, true);
+      });
+    }, 3000); // Refresh logs every 3 seconds for running tasks
+
+    return () => clearInterval(interval);
+  }, [tasks, expandedTask]);
 
   async function loadTasks() {
     try {
@@ -23,8 +41,8 @@ export function TaskList() {
     }
   }
 
-  async function loadTaskLogs(taskLabel: string) {
-    if (logs[taskLabel]) {
+  async function loadTaskLogs(taskLabel: string, force = false) {
+    if (logs[taskLabel] && !force) {
       // Already loaded, just toggle
       setExpandedTask(expandedTask === taskLabel ? null : taskLabel);
       return;
@@ -45,15 +63,32 @@ export function TaskList() {
   }
 
   async function handleControl(taskId: string, action: 'start' | 'stop') {
+    setControllingTask(prev => ({ ...prev, [taskId]: true }));
     try {
+      let result;
       if (action === 'start') {
-        await api.tasks.start(taskId);
+        result = await api.tasks.start(taskId);
       } else {
-        await api.tasks.stop(taskId);
+        result = await api.tasks.stop(taskId);
       }
-      loadTasks();
+
+      // Show result message
+      if (!result.success) {
+        alert(`Failed to ${action}: ${result.message}`);
+      }
+
+      // Reload tasks and logs
+      await loadTasks();
+
+      // If we just started a task, expand its logs
+      if (action === 'start' && result.success) {
+        setTimeout(() => loadTaskLogs(taskId, true), 1000);
+      }
     } catch (error) {
       console.error(`Failed to ${action} task:`, error);
+      alert(`Error: ${error}`);
+    } finally {
+      setControllingTask(prev => ({ ...prev, [taskId]: false }));
     }
   }
 
@@ -89,21 +124,24 @@ export function TaskList() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => loadTaskLogs(task.label)}
-                    className="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600"
+                    className="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600 disabled:opacity-50"
+                    disabled={controllingTask[task.label]}
                   >
                     {loadingLogs[task.label] ? 'Loading...' : expandedTask === task.label ? 'Hide Logs' : 'Show Logs'}
                   </button>
                   <button
                     onClick={() => handleControl(task.label, 'start')}
-                    className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600"
+                    className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={task.status === 'running' || controllingTask[task.label]}
                   >
-                    Start
+                    {controllingTask[task.label] ? 'Starting...' : 'Start'}
                   </button>
                   <button
                     onClick={() => handleControl(task.label, 'stop')}
-                    className="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600"
+                    className="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={task.status !== 'running' || controllingTask[task.label]}
                   >
-                    Stop
+                    {controllingTask[task.label] ? 'Stopping...' : 'Stop'}
                   </button>
                 </div>
               </div>

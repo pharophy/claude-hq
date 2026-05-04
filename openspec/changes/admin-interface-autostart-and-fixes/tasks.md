@@ -11,9 +11,9 @@
 - [x] 2.3 Add task status query to detect if task instance is currently running
 - [x] 2.4 Display "Running" badge on task cards when instance is active
 - [x] 2.5 Add PID display for running task instances
-- [ ] 2.6 Implement live log streaming endpoint for running tasks
-- [ ] 2.7 Add live logs viewer that auto-updates when task is running
-- [ ] 2.8 Add "View Live Logs" button that appears only when task is running
+- [x] 2.6 Implement live log streaming endpoint for running tasks
+- [x] 2.7 Add live logs viewer that auto-updates when task is running
+- [x] 2.8 Add "View Live Logs" button that appears only when task is running
 
 ## 3. Error Monitoring Scope Fix
 

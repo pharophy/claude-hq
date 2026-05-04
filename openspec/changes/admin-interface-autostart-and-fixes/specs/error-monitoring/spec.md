@@ -1,5 +1,24 @@
 ## ADDED Requirements
 
+### Requirement: Show errors from all launchd tasks
+The system SHALL display error information from all monitored launchd tasks, not just specific tasks.
+
+#### Scenario: Display last 5 runs from all tasks
+- **WHEN** the error dashboard loads
+- **THEN** system SHALL show the last 5 runs from every launchd task, regardless of task name
+
+#### Scenario: Show mixed task errors
+- **WHEN** multiple different tasks have failures
+- **THEN** the error list SHALL include errors from all failing tasks
+
+#### Scenario: Prominent task identification
+- **WHEN** viewing an error card
+- **THEN** the task name SHALL be displayed prominently to identify which task failed
+
+#### Scenario: No task filtering
+- **WHEN** querying for errors
+- **THEN** system SHALL NOT filter results to specific task names (e.g., only jira-monitor)
+
 ### Requirement: Handle database access failures gracefully
 The system SHALL handle missing or corrupted session database files without crashing.
 

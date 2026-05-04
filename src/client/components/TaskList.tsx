@@ -75,6 +75,12 @@ export function TaskList() {
       // Show result message
       if (!result.success) {
         alert(`Failed to ${action}: ${result.message}`);
+      } else {
+        // For scheduled tasks (not long-running), show success message
+        const task = tasks.find(t => t.label === taskId);
+        if (action === 'start' && !task?.keepAlive) {
+          alert(`Task "${taskId}" executed successfully!\n\nThis is a scheduled task that runs and exits. Check the logs to see the output.`);
+        }
       }
 
       // Reload tasks and logs
@@ -112,8 +118,16 @@ export function TaskList() {
                         Running (PID: {task.pid})
                       </span>
                     )}
+                    {task.keepAlive === false && (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                        Scheduled Task
+                      </span>
+                    )}
                   </div>
-                  <p className="text-sm text-gray-600">Status: {task.status}</p>
+                  <p className="text-sm text-gray-600">
+                    Status: {task.status}
+                    {task.keepAlive === false && ' (runs on schedule, not persistent)'}
+                  </p>
                   {task.workingDirectory && (
                     <p className="text-sm text-gray-600">Directory: {task.workingDirectory}</p>
                   )}
@@ -133,8 +147,9 @@ export function TaskList() {
                     onClick={() => handleControl(task.label, 'start')}
                     className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     disabled={task.status === 'running' || controllingTask[task.label]}
+                    title={task.keepAlive === false ? 'Run task now (executes and exits)' : 'Start service'}
                   >
-                    {controllingTask[task.label] ? 'Starting...' : 'Start'}
+                    {controllingTask[task.label] ? 'Starting...' : task.keepAlive === false ? 'Run Now' : 'Start'}
                   </button>
                   <button
                     onClick={() => handleControl(task.label, 'stop')}

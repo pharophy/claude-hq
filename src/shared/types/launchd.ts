@@ -9,6 +9,7 @@ export interface LaunchdTask {
   schedule?: LaunchdSchedule;
   standardOutPath?: string;
   standardErrorPath?: string;
+  keepAlive?: boolean;
 }
 
 export interface LaunchdSchedule {

@@ -46,6 +46,7 @@ export class LaunchdService {
           pid: status?.pid,
           lastExitCode: status?.exitCode,
           workingDirectory: plist.WorkingDirectory,
+          keepAlive: plist.KeepAlive,
         };
 
         tasks.push(task);
@@ -183,9 +184,18 @@ export class LaunchdService {
         return match ? match[1] : undefined;
       };
 
+      const extractBool = (key: string): boolean | undefined => {
+        const trueMatch = content.match(new RegExp(`<key>${key}</key>\\s*<true/>`));
+        const falseMatch = content.match(new RegExp(`<key>${key}</key>\\s*<false/>`));
+        if (trueMatch) return true;
+        if (falseMatch) return false;
+        return undefined;
+      };
+
       plist.WorkingDirectory = extractValue('WorkingDirectory');
       plist.StandardOutPath = extractValue('StandardOutPath');
       plist.StandardErrorPath = extractValue('StandardErrorPath');
+      plist.KeepAlive = extractBool('KeepAlive');
 
       return plist as LaunchdPlist;
     } catch (error) {

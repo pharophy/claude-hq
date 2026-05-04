@@ -1,0 +1,147 @@
+import { useEffect, useState } from 'react';
+import { api } from '../lib/client';
+
+export function TaskList() {
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [expandedTask, setExpandedTask] = useState<string | null>(null);
+  const [logs, setLogs] = useState<Record<string, any[]>>({});
+  const [loadingLogs, setLoadingLogs] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    loadTasks();
+  }, []);
+
+  async function loadTasks() {
+    try {
+      const data = await api.tasks.list();
+      setTasks(data.tasks);
+      setLoading(false);
+    } catch (error) {
+      console.error('Failed to load tasks:', error);
+      setLoading(false);
+    }
+  }
+
+  async function loadTaskLogs(taskLabel: string) {
+    if (logs[taskLabel]) {
+      // Already loaded, just toggle
+      setExpandedTask(expandedTask === taskLabel ? null : taskLabel);
+      return;
+    }
+
+    setLoadingLogs(prev => ({ ...prev, [taskLabel]: true }));
+    try {
+      console.log('Loading logs for:', taskLabel);
+      const data = await api.tasks.getRuns(taskLabel);
+      console.log('Received logs:', data.runs.length, 'runs for', taskLabel);
+      setLogs(prev => ({ ...prev, [taskLabel]: data.runs }));
+      setExpandedTask(taskLabel);
+    } catch (error) {
+      console.error('Failed to load task logs for', taskLabel, ':', error);
+    } finally {
+      setLoadingLogs(prev => ({ ...prev, [taskLabel]: false }));
+    }
+  }
+
+  async function handleControl(taskId: string, action: 'start' | 'stop') {
+    try {
+      if (action === 'start') {
+        await api.tasks.start(taskId);
+      } else {
+        await api.tasks.stop(taskId);
+      }
+      loadTasks();
+    } catch (error) {
+      console.error(`Failed to ${action} task:`, error);
+    }
+  }
+
+  if (loading) return <div className="text-center py-8">Loading...</div>;
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-2xl font-bold">Launchd Tasks</h2>
+      {tasks.length === 0 ? (
+        <div className="text-gray-500">No tasks found</div>
+      ) : (
+        <div className="grid gap-4">
+          {tasks.map((task) => (
+            <div key={task.label} className="bg-white shadow rounded-lg p-4">
+              <div className="flex justify-between items-start">
+                <div className="flex-1">
+                  <h3 className="font-semibold">{task.label}</h3>
+                  <p className="text-sm text-gray-600">Status: {task.status}</p>
+                  {task.workingDirectory && (
+                    <p className="text-sm text-gray-600">Directory: {task.workingDirectory}</p>
+                  )}
+                  {task.lastExitCode !== undefined && (
+                    <p className="text-sm text-gray-600">Last exit code: {task.lastExitCode}</p>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => loadTaskLogs(task.label)}
+                    className="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600"
+                  >
+                    {loadingLogs[task.label] ? 'Loading...' : expandedTask === task.label ? 'Hide Logs' : 'Show Logs'}
+                  </button>
+                  <button
+                    onClick={() => handleControl(task.label, 'start')}
+                    className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600"
+                  >
+                    Start
+                  </button>
+                  <button
+                    onClick={() => handleControl(task.label, 'stop')}
+                    className="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600"
+                  >
+                    Stop
+                  </button>
+                </div>
+              </div>
+
+              {expandedTask === task.label && logs[task.label] && (
+                <div className="mt-4 border-t pt-4">
+                  <h4 className="font-semibold mb-2">Run History ({logs[task.label].length} runs)</h4>
+                  <div className="space-y-2 max-h-96 overflow-y-auto">
+                    {logs[task.label].map((run: any, idx: number) => (
+                      <div key={idx} className="border rounded p-3 bg-gray-50">
+                        <div className="flex justify-between items-start mb-2">
+                          <span className="text-sm font-medium">
+                            {new Date(run.timestamp).toLocaleString()}
+                          </span>
+                          <span className={`text-xs px-2 py-1 rounded ${
+                            run.exitCode === 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            Exit: {run.exitCode}
+                          </span>
+                        </div>
+                        {run.stdout && (
+                          <div className="mb-2">
+                            <div className="text-xs text-gray-500 mb-1">stdout:</div>
+                            <pre className="text-xs bg-white p-2 rounded overflow-x-auto max-h-40 overflow-y-auto">
+                              {run.stdout}
+                            </pre>
+                          </div>
+                        )}
+                        {run.stderr && (
+                          <div>
+                            <div className="text-xs text-red-600 mb-1">stderr:</div>
+                            <pre className="text-xs bg-red-50 p-2 rounded overflow-x-auto max-h-40 overflow-y-auto">
+                              {run.stderr}
+                            </pre>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

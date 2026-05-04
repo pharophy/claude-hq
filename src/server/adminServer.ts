@@ -1,0 +1,530 @@
+import express, { Express, Request, Response, NextFunction } from 'express';
+import cors from 'cors';
+import { SessionDatabase } from './data/sessionDatabase';
+import { LaunchdService } from './data/launchdService';
+import { ErrorTrackingDatabase } from './data/errorTrackingDatabase';
+import { DirectoryOrganizer } from './data/directoryOrganizer';
+
+export class AdminServer {
+  private app: Express;
+  private sessionDb: SessionDatabase;
+  private launchdService: LaunchdService;
+  private errorDb: ErrorTrackingDatabase;
+  private directoryOrganizer: DirectoryOrganizer;
+  private port: number;
+
+  constructor(port: number = 3737) {
+    this.app = express();
+    this.port = port;
+
+    this.sessionDb = new SessionDatabase();
+    this.launchdService = new LaunchdService();
+    this.errorDb = new ErrorTrackingDatabase();
+    this.directoryOrganizer = new DirectoryOrganizer();
+
+    this.setupMiddleware();
+    this.setupRoutes();
+  }
+
+  private setupMiddleware(): void {
+    this.app.use(cors({
+      origin: process.env.NODE_ENV === 'production' ? false : 'http://localhost:5173',
+      credentials: true,
+    }));
+    this.app.use(express.json());
+    this.app.use(this.errorHandler.bind(this));
+  }
+
+  private errorHandler(err: Error, req: Request, res: Response, next: NextFunction): void {
+    console.error('Error:', err);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: process.env.NODE_ENV === 'development' ? err.message : undefined,
+    });
+  }
+
+  private setupRoutes(): void {
+    this.app.get('/health', (req: Request, res: Response) => {
+      res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    });
+
+    this.app.get('/api/sessions/active', (req: Request, res: Response) => {
+      try {
+        const { workingDirectory, model } = req.query;
+        const filters = {
+          workingDirectory: workingDirectory as string | undefined,
+          model: model as string | undefined,
+        };
+
+        const sessions = this.sessionDb.getActiveSessions(filters);
+        res.json({ sessions });
+      } catch (error) {
+        console.error('Error fetching active sessions:', error);
+        res.status(500).json({ error: 'Failed to fetch active sessions' });
+      }
+    });
+
+    this.app.get('/api/sessions/history', (req: Request, res: Response) => {
+      try {
+        const page = parseInt(req.query.page as string) || 1;
+        const pageSize = parseInt(req.query.pageSize as string) || 50;
+        const { workingDirectory, model, startDate, endDate } = req.query;
+
+        const filters = {
+          workingDirectory: workingDirectory as string | undefined,
+          model: model as string | undefined,
+          startDate: startDate ? new Date(startDate as string) : undefined,
+          endDate: endDate ? new Date(endDate as string) : undefined,
+        };
+
+        const result = this.sessionDb.getHistoricalSessions(page, pageSize, filters);
+        res.json(result);
+      } catch (error) {
+        console.error('Error fetching session history:', error);
+        res.status(500).json({ error: 'Failed to fetch session history' });
+      }
+    });
+
+    this.app.get('/api/sessions/:id', (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const session = this.sessionDb.getSession(id);
+
+        if (!session) {
+          res.status(404).json({ error: 'Session not found' });
+          return;
+        }
+
+        res.json(session);
+      } catch (error) {
+        console.error('Error fetching session:', error);
+        res.status(500).json({ error: 'Failed to fetch session' });
+      }
+    });
+
+    this.app.get('/api/sessions/:id/summary', async (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const summary = await this.sessionDb.generateSessionSummary(id);
+
+        if (!summary) {
+          res.status(404).json({ error: 'Session not found or no summary available' });
+          return;
+        }
+
+        res.json({ summary });
+      } catch (error) {
+        console.error('Error generating summary:', error);
+        res.status(500).json({ error: 'Failed to generate summary' });
+      }
+    });
+
+    this.app.patch('/api/sessions/:id/title', (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const { title } = req.body;
+
+        if (!title || typeof title !== 'string') {
+          res.status(400).json({ error: 'Title is required' });
+          return;
+        }
+
+        const success = this.sessionDb.updateSessionTitle(id, title);
+
+        if (!success) {
+          res.status(500).json({ error: 'Failed to update title' });
+          return;
+        }
+
+        res.json({ success: true });
+      } catch (error) {
+        console.error('Error updating session title:', error);
+        res.status(500).json({ error: 'Failed to update title' });
+      }
+    });
+
+    this.app.get('/api/sessions/search', (req: Request, res: Response) => {
+      try {
+        const { query } = req.query;
+        const page = parseInt(req.query.page as string) || 1;
+        const pageSize = parseInt(req.query.pageSize as string) || 50;
+
+        if (!query || typeof query !== 'string') {
+          res.status(400).json({ error: 'Query parameter is required' });
+          return;
+        }
+
+        const result = this.sessionDb.searchSessions(query, page, pageSize);
+        res.json(result);
+      } catch (error) {
+        console.error('Error searching sessions:', error);
+        res.status(500).json({ error: 'Failed to search sessions' });
+      }
+    });
+
+    this.app.get('/api/sessions/stream', (req: Request, res: Response) => {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+
+      const sendUpdate = () => {
+        try {
+          const sessions = this.sessionDb.getActiveSessions();
+          res.write(`data: ${JSON.stringify({ sessions })}\n\n`);
+        } catch (error) {
+          console.error('Error streaming sessions:', error);
+        }
+      };
+
+      sendUpdate();
+      const interval = setInterval(sendUpdate, 2000);
+
+      req.on('close', () => {
+        clearInterval(interval);
+      });
+    });
+
+    this.app.get('/api/tasks', async (req: Request, res: Response) => {
+      try {
+        const tasks = await this.launchdService.listTasks();
+        res.json({ tasks });
+      } catch (error) {
+        console.error('Error listing tasks:', error);
+        res.status(500).json({ error: 'Failed to list tasks' });
+      }
+    });
+
+    this.app.get('/api/tasks/:id', async (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const task = await this.launchdService.getTaskStatus(id);
+
+        if (!task) {
+          res.status(404).json({ error: 'Task not found' });
+          return;
+        }
+
+        const plist = await this.launchdService.readPlist(id);
+        res.json({ ...task, plist });
+      } catch (error) {
+        console.error('Error fetching task:', error);
+        res.status(500).json({ error: 'Failed to fetch task' });
+      }
+    });
+
+    this.app.get('/api/tasks/:id/runs', async (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const logs = await this.launchdService.getTaskLogs(id);
+        res.json({ runs: logs });
+      } catch (error) {
+        console.error('Error fetching task runs:', error);
+        res.status(500).json({ error: 'Failed to fetch task runs' });
+      }
+    });
+
+    this.app.post('/api/tasks/:id/start', async (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const result = await this.launchdService.startTask(id);
+        res.json(result);
+      } catch (error) {
+        console.error('Error starting task:', error);
+        res.status(500).json({ error: 'Failed to start task' });
+      }
+    });
+
+    this.app.post('/api/tasks/:id/stop', async (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const result = await this.launchdService.stopTask(id);
+        res.json(result);
+      } catch (error) {
+        console.error('Error stopping task:', error);
+        res.status(500).json({ error: 'Failed to stop task' });
+      }
+    });
+
+    this.app.post('/api/tasks/:id/load', async (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const { plistPath } = req.body;
+
+        if (!plistPath) {
+          res.status(400).json({ error: 'plistPath is required' });
+          return;
+        }
+
+        const result = await this.launchdService.loadTask(plistPath);
+        res.json(result);
+      } catch (error) {
+        console.error('Error loading task:', error);
+        res.status(500).json({ error: 'Failed to load task' });
+      }
+    });
+
+    this.app.post('/api/tasks/:id/unload', async (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const { plistPath } = req.body;
+
+        if (!plistPath) {
+          res.status(400).json({ error: 'plistPath is required' });
+          return;
+        }
+
+        const result = await this.launchdService.unloadTask(plistPath);
+        res.json(result);
+      } catch (error) {
+        console.error('Error unloading task:', error);
+        res.status(500).json({ error: 'Failed to unload task' });
+      }
+    });
+
+    this.app.get('/api/logs/:taskId/:runId', async (req: Request, res: Response) => {
+      try {
+        const { taskId, runId } = req.params;
+        const log = await this.launchdService.getTaskLog(taskId, runId);
+
+        if (!log) {
+          res.status(404).json({ error: 'Log not found' });
+          return;
+        }
+
+        res.json(log);
+      } catch (error) {
+        console.error('Error fetching log:', error);
+        res.status(500).json({ error: 'Failed to fetch log' });
+      }
+    });
+
+    this.app.get('/api/logs/:taskId/:runId/search', async (req: Request, res: Response) => {
+      try {
+        const { taskId, runId } = req.params;
+        const { query } = req.query;
+
+        if (!query || typeof query !== 'string') {
+          res.status(400).json({ error: 'Query parameter is required' });
+          return;
+        }
+
+        const log = await this.launchdService.getTaskLog(taskId, runId);
+        if (!log) {
+          res.status(404).json({ error: 'Log not found' });
+          return;
+        }
+
+        const stdoutMatches = log.stdout.split('\n').filter(line => line.includes(query));
+        const stderrMatches = log.stderr.split('\n').filter(line => line.includes(query));
+
+        res.json({ stdoutMatches, stderrMatches });
+      } catch (error) {
+        console.error('Error searching log:', error);
+        res.status(500).json({ error: 'Failed to search log' });
+      }
+    });
+
+    this.app.get('/api/logs/:taskId/:runId/download', async (req: Request, res: Response) => {
+      try {
+        const { taskId, runId } = req.params;
+        const log = await this.launchdService.getTaskLog(taskId, runId);
+
+        if (!log) {
+          res.status(404).json({ error: 'Log not found' });
+          return;
+        }
+
+        const content = `=== STDOUT ===\n${log.stdout}\n\n=== STDERR ===\n${log.stderr}`;
+        res.setHeader('Content-Type', 'text/plain');
+        res.setHeader('Content-Disposition', `attachment; filename="${taskId}-${runId}.log"`);
+        res.send(content);
+      } catch (error) {
+        console.error('Error downloading log:', error);
+        res.status(500).json({ error: 'Failed to download log' });
+      }
+    });
+
+    this.app.get('/api/directories', async (req: Request, res: Response) => {
+      try {
+        const sessions = this.sessionDb.getActiveSessions();
+        const historicalSessions = this.sessionDb.getHistoricalSessions(1, 1000);
+        const tasks = await this.launchdService.listTasks();
+
+        const allPaths = [
+          ...sessions.map(s => s.workingDirectory),
+          ...historicalSessions.sessions.map(s => s.workingDirectory),
+          ...tasks.map(t => t.workingDirectory).filter(Boolean) as string[],
+        ];
+
+        const uniquePaths = [...new Set(allPaths)];
+        const tree = this.directoryOrganizer.buildTree(uniquePaths);
+
+        const sessionsByDir = new Map<string, number>();
+        sessions.forEach(s => {
+          sessionsByDir.set(s.workingDirectory, (sessionsByDir.get(s.workingDirectory) || 0) + 1);
+        });
+
+        const tasksByDir = new Map<string, number>();
+        tasks.forEach(t => {
+          if (t.workingDirectory) {
+            tasksByDir.set(t.workingDirectory, (tasksByDir.get(t.workingDirectory) || 0) + 1);
+          }
+        });
+
+        this.directoryOrganizer.aggregateCounts(tree, sessionsByDir, tasksByDir);
+
+        res.json({ tree });
+      } catch (error) {
+        console.error('Error fetching directories:', error);
+        res.status(500).json({ error: 'Failed to fetch directories' });
+      }
+    });
+
+    this.app.get('/api/directories/:path/items', async (req: Request, res: Response) => {
+      try {
+        const dirPath = decodeURIComponent(req.params.path);
+        const sessions = this.sessionDb.getActiveSessions({ workingDirectory: dirPath });
+        const tasks = await this.launchdService.listTasks();
+        const filteredTasks = tasks.filter(t => t.workingDirectory?.startsWith(dirPath));
+
+        res.json({ sessions, tasks: filteredTasks });
+      } catch (error) {
+        console.error('Error fetching directory items:', error);
+        res.status(500).json({ error: 'Failed to fetch directory items' });
+      }
+    });
+
+    this.app.get('/api/errors', (req: Request, res: Response) => {
+      try {
+        const page = parseInt(req.query.page as string) || 1;
+        const pageSize = parseInt(req.query.pageSize as string) || 50;
+        const { taskLabel, startDate, endDate, dismissed } = req.query;
+
+        const filters = {
+          taskLabel: taskLabel as string | undefined,
+          startDate: startDate ? new Date(startDate as string) : undefined,
+          endDate: endDate ? new Date(endDate as string) : undefined,
+          dismissed: dismissed === 'true' ? true : dismissed === 'false' ? false : undefined,
+        };
+
+        const result = this.errorDb.getErrors(filters, page, pageSize);
+        res.json(result);
+      } catch (error) {
+        console.error('Error fetching errors:', error);
+        res.status(500).json({ error: 'Failed to fetch errors' });
+      }
+    });
+
+    this.app.get('/api/errors/grouped', (req: Request, res: Response) => {
+      try {
+        const { startDate, endDate, dismissed } = req.query;
+
+        const filters = {
+          startDate: startDate ? new Date(startDate as string) : undefined,
+          endDate: endDate ? new Date(endDate as string) : undefined,
+          dismissed: dismissed === 'true' ? true : dismissed === 'false' ? false : undefined,
+        };
+
+        const groups = this.errorDb.getErrorsGroupedByTask(filters);
+        res.json({ groups });
+      } catch (error) {
+        console.error('Error fetching grouped errors:', error);
+        res.status(500).json({ error: 'Failed to fetch grouped errors' });
+      }
+    });
+
+    this.app.get('/api/errors/count', (req: Request, res: Response) => {
+      try {
+        const count = this.errorDb.getNewErrorCount();
+        res.json({ count });
+      } catch (error) {
+        console.error('Error fetching error count:', error);
+        res.status(500).json({ error: 'Failed to fetch error count' });
+      }
+    });
+
+    this.app.post('/api/errors/:id/dismiss', (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const success = this.errorDb.dismissError(id);
+
+        if (!success) {
+          res.status(404).json({ error: 'Error not found' });
+          return;
+        }
+
+        res.json({ success: true });
+      } catch (error) {
+        console.error('Error dismissing error:', error);
+        res.status(500).json({ error: 'Failed to dismiss error' });
+      }
+    });
+
+    this.app.post('/api/errors/dismiss-all/:taskId', (req: Request, res: Response) => {
+      try {
+        const { taskId } = req.params;
+        const count = this.errorDb.dismissAllForTask(taskId);
+        res.json({ count });
+      } catch (error) {
+        console.error('Error dismissing all errors:', error);
+        res.status(500).json({ error: 'Failed to dismiss all errors' });
+      }
+    });
+
+    this.app.get('/api/errors/dismissed', (req: Request, res: Response) => {
+      try {
+        const page = parseInt(req.query.page as string) || 1;
+        const pageSize = parseInt(req.query.pageSize as string) || 50;
+
+        const result = this.errorDb.getErrors({ dismissed: true }, page, pageSize);
+        res.json(result);
+      } catch (error) {
+        console.error('Error fetching dismissed errors:', error);
+        res.status(500).json({ error: 'Failed to fetch dismissed errors' });
+      }
+    });
+
+    this.app.post('/api/errors/scan-logs', async (req: Request, res: Response) => {
+      try {
+        const tasks = await this.launchdService.listTasks();
+        let scannedCount = 0;
+        let errorsFound = 0;
+
+        for (const task of tasks) {
+          const logs = await this.launchdService.getTaskLogs(task.label);
+          scannedCount += logs.length;
+
+          for (const log of logs) {
+            if (log.exitCode && log.exitCode !== 0 && log.stderr) {
+              this.errorDb.recordError(
+                log.taskLabel,
+                log.runId,
+                log.timestamp || new Date(),
+                log.exitCode,
+                log.stderr,
+                log.stdout
+              );
+              errorsFound++;
+            }
+          }
+        }
+
+        res.json({ scannedCount, errorsFound, message: `Scanned ${scannedCount} logs, found ${errorsFound} errors` });
+      } catch (error) {
+        console.error('Error scanning logs:', error);
+        res.status(500).json({ error: 'Failed to scan logs' });
+      }
+    });
+  }
+
+  start(): void {
+    this.app.listen(this.port, () => {
+      console.log(`Admin server running on http://localhost:${this.port}`);
+    });
+  }
+
+  close(): void {
+    this.sessionDb.close();
+    this.errorDb.close();
+  }
+}

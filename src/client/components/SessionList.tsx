@@ -16,6 +16,7 @@ export function SessionList() {
   const [activeSessions, setActiveSessions] = useState<Session[]>([]);
   const [historySessions, setHistorySessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dbUnavailable, setDbUnavailable] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -95,6 +96,7 @@ export function SessionList() {
       const data = await api.sessions.getActive();
       setActiveSessions(data.sessions);
       setLoading(false);
+      setDbUnavailable(false);
 
       // Load ALL sessions to get accurate folder list (increase limit)
       const allHistory = await api.sessions.getHistory(1, 500);
@@ -115,9 +117,16 @@ export function SessionList() {
       // Sort folders by name
       const sortedFolders = Array.from(folderMap.keys()).sort();
       setFolders(sortedFolders);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to load sessions:', error);
       setLoading(false);
+
+      // Check if database is unavailable
+      if (error.message?.includes('database') || error.message?.includes('ENOENT')) {
+        setDbUnavailable(true);
+        // Retry after 10 seconds
+        setTimeout(() => loadSessions(), 10000);
+      }
     }
   }
 
@@ -169,8 +178,17 @@ export function SessionList() {
       }
 
       setHistorySessions(allSessions);
-    } catch (error) {
+      setDbUnavailable(false);
+    } catch (error: any) {
       console.error('Failed to load history:', error);
+
+      // Check if database is unavailable
+      if (error.message?.includes('database') || error.message?.includes('ENOENT')) {
+        setDbUnavailable(true);
+        setHistorySessions([]);
+        // Retry after 10 seconds
+        setTimeout(() => loadHistory(), 10000);
+      }
     }
   }
 
@@ -205,9 +223,12 @@ export function SessionList() {
   }
 
   function handleResume(session: Session) {
-    const command = `claude resume ${session.id}`;
+    const command = `cd "${session.workingDirectory}" && claude resume ${session.id}`;
     navigator.clipboard.writeText(command).then(() => {
-      alert(`Command copied!\n\n${command}`);
+      alert(`Command copied to clipboard!\n\nPaste this in your terminal:\n\n${command}`);
+    }).catch((err) => {
+      console.error('Failed to copy to clipboard:', err);
+      alert(`Copy this command:\n\n${command}`);
     });
   }
 
@@ -306,6 +327,21 @@ export function SessionList() {
           {sseConnected ? 'Live updates connected' : 'Reconnecting...'}
         </span>
       </div>
+
+      {/* Database Unavailable Warning */}
+      {dbUnavailable && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+          <div className="flex items-start gap-3">
+            <span className="text-yellow-600 text-xl">⚠</span>
+            <div>
+              <h3 className="font-medium text-yellow-900">Database unavailable</h3>
+              <p className="text-sm text-yellow-700 mt-1">
+                Cannot connect to session database. Will retry automatically every 10 seconds.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Filter */}
       <div className="flex items-center gap-3">

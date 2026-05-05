@@ -1,4 +1,5 @@
 import { Routes, Route, NavLink } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import { SessionList } from './components/SessionList';
 import { TaskList } from './components/TaskList';
 import { ErrorDashboard } from './components/ErrorDashboard';
@@ -51,6 +52,26 @@ function App() {
           <Route path="/errors" element={<ErrorDashboard />} />
         </Routes>
       </main>
+
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          success: {
+            duration: 3000,
+            style: {
+              background: '#10b981',
+              color: '#fff',
+            },
+          },
+          error: {
+            duration: Infinity,
+            style: {
+              background: '#ef4444',
+              color: '#fff',
+            },
+          },
+        }}
+      />
     </div>
   );
 }

@@ -51,6 +51,55 @@ npm run build
 npm start
 ```
 
+### Auto-Start Service (macOS)
+
+Install the admin interface as a launchd service to start automatically on system boot:
+
+```bash
+npm run install-service
+```
+
+This will:
+- Generate a launchd plist file at `~/Library/LaunchAgents/com.anthropic.claude-admin.plist`
+- Create log directory at `~/Library/Logs/claude-admin/`
+- Load the service with launchctl
+- Configure auto-start on boot and auto-restart on failure
+
+**Service Management:**
+
+```bash
+# Check service status
+launchctl list | grep claude-admin
+
+# View service logs
+tail -f ~/Library/Logs/claude-admin/stdout.log
+tail -f ~/Library/Logs/claude-admin/stderr.log
+
+# Uninstall service
+npm run uninstall-service
+```
+
+**Environment Variables:**
+
+The service uses these default values (configured in plist):
+- `PORT=3737` - Server port
+- `NODE_ENV=production` - Production mode
+
+To customize, edit the generated plist at `~/Library/LaunchAgents/com.anthropic.claude-admin.plist` and reload:
+
+```bash
+launchctl unload ~/Library/LaunchAgents/com.anthropic.claude-admin.plist
+launchctl load ~/Library/LaunchAgents/com.anthropic.claude-admin.plist
+```
+
+**Troubleshooting:**
+
+If the service fails to start:
+1. Check logs at `~/Library/Logs/claude-admin/stderr.log`
+2. Verify port 3737 is not in use: `lsof -i :3737`
+3. Ensure the working directory path is correct in the plist
+4. Try starting manually: `npm start` to see error messages
+
 ## Configuration
 
 Create a `.env` file in the project root:
@@ -68,6 +117,9 @@ NODE_ENV=production
 - **Real-time**: Server-Sent Events (SSE) for live updates
 
 ## API Endpoints
+
+### Health
+- `GET /api/health` - Health check with database status
 
 ### Sessions
 - `GET /api/sessions/active` - List active sessions

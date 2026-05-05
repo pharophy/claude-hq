@@ -383,6 +383,8 @@ export class AdminServer {
     this.app.get('/api/logs/:taskId/:runId', async (req: Request, res: Response) => {
       try {
         const { taskId, runId } = req.params;
+        const { offset, limit } = req.query;
+
         const log = await this.launchdService.getTaskLog(taskId, runId);
 
         if (!log) {
@@ -390,7 +392,41 @@ export class AdminServer {
           return;
         }
 
-        res.json(log);
+        // Get file size for metadata
+        const stdout = log.stdout || '';
+        const stderr = log.stderr || '';
+        const totalSize = stdout.length + stderr.length;
+
+        // Check if file is too large without confirmation
+        if (totalSize > 50 * 1024 * 1024 && !req.query.confirm) {
+          res.status(413).json({
+            error: 'Log file too large',
+            size: totalSize,
+            message: 'File exceeds 50MB. Please use pagination or confirm to download full file.'
+          });
+          return;
+        }
+
+        // Support pagination
+        if (offset !== undefined || limit !== undefined) {
+          const offsetNum = parseInt(offset as string) || 0;
+          const limitNum = parseInt(limit as string) || 64 * 1024; // 64KB default chunk
+
+          const paginatedLog = {
+            ...log,
+            stdout: stdout.substring(offsetNum, offsetNum + limitNum),
+            stderr: stderr.substring(offsetNum, offsetNum + limitNum),
+            totalSize,
+            offset: offsetNum,
+            hasMore: offsetNum + limitNum < totalSize
+          };
+
+          res.json(paginatedLog);
+        } else {
+          // Return full log with size metadata
+          res.set('X-Log-Size', totalSize.toString());
+          res.json({ ...log, totalSize });
+        }
       } catch (error) {
         console.error('Error fetching log:', error);
         res.status(500).json({ error: 'Failed to fetch log' });

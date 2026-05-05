@@ -7,6 +7,7 @@ export function ErrorDashboard() {
   const [viewMode, setViewMode] = useState<'list' | 'grouped'>('list');
   const [errorCount, setErrorCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [dbUnavailable, setDbUnavailable] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -23,9 +24,17 @@ export function ErrorDashboard() {
       setErrors(listData.errors);
       setGrouped(groupedData.groups);
       setLoading(false);
-    } catch (error) {
+      setDbUnavailable(false);
+    } catch (error: any) {
       console.error('Failed to load errors:', error);
       setLoading(false);
+
+      // Check if database is unavailable
+      if (error.message?.includes('database') || error.message?.includes('ENOENT')) {
+        setDbUnavailable(true);
+        // Retry after 10 seconds
+        setTimeout(() => loadErrors(), 10000);
+      }
     }
   }
 
@@ -74,6 +83,21 @@ export function ErrorDashboard() {
 
   return (
     <div className="space-y-4">
+      {/* Database Unavailable Warning */}
+      {dbUnavailable && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+          <div className="flex items-start gap-3">
+            <span className="text-yellow-600 text-xl">⚠</span>
+            <div>
+              <h3 className="font-medium text-yellow-900">Error database unavailable</h3>
+              <p className="text-sm text-yellow-700 mt-1">
+                Cannot connect to error tracking database. Will retry automatically every 10 seconds.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold">
           Error Monitoring

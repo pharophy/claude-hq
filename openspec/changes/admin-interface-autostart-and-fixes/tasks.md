@@ -28,7 +28,7 @@
 - [x] 4.1 Debug session click handler to identify why it triggers history replication
 - [x] 4.2 Fix session detail view to not modify session state on first click
 - [x] 4.3 Ensure session remains only in Active view when clicked
-- [ ] 4.4 Add console logging to track session state changes during click
+- [x] 4.4 Add console logging to track session state changes during click
 - [x] 4.5 Test clicking multiple active sessions doesn't duplicate them to history
 
 
@@ -36,7 +36,7 @@
 
 - [x] 5.1 Debug Resume button to identify why session ID is missing from command
 - [x] 5.2 Fix resume command generation to include session ID parameter
-- [x] 5.3 Ensure clipboard contains complete command: `claude resume <session-id>`
+- [x] 5.3 Ensure clipboard contains complete command: `cd "<dir>" && claude resume <session-id>`
 - [x] 5.4 Test Resume button copies working command for both active and historical sessions
 - [x] 5.5 Verify copied command successfully resumes the correct session
 ## 6. Launchd Service Configuration
@@ -56,7 +56,7 @@
 - [x] 7.4 Add launchctl load command to install-service.sh
 - [x] 7.5 Create uninstall-service.sh script with launchctl unload
 - [x] 7.6 Add npm scripts for install-service and uninstall-service
-- [ ] 7.7 Update README with service installation instructions
+- [x] 7.7 Update README with service installation instructions
 
 ## 8. Health Check Endpoint
 
@@ -64,7 +64,7 @@
 - [x] 8.2 Implement database connectivity check in health endpoint
 - [x] 8.3 Return 200 OK with {"status": "healthy"} when all checks pass
 - [x] 8.4 Return 503 Service Unavailable with error details on failure
-- [ ] 8.5 Add health endpoint to API documentation
+- [x] 8.5 Add health endpoint to API documentation
 
 ## 9. Database Error Handling - Session Database
 
@@ -84,10 +84,10 @@
 
 ## 11. Frontend Database Status Display
 
-- [ ] 11.1 Add "Database unavailable" state to session list component
-- [ ] 11.2 Add "Error database unavailable" state to error monitoring view
-- [ ] 11.3 Implement auto-reconnect polling every 10 seconds when database unavailable
-- [ ] 11.4 Show reconnection success toast when database becomes available
+- [x] 11.1 Add "Database unavailable" state to session list component
+- [x] 11.2 Add "Error database unavailable" state to error monitoring view
+- [x] 11.3 Implement auto-reconnect polling every 10 seconds when database unavailable
+- [x] 11.4 Show reconnection success toast when database becomes available
 
 ## 12. SSE Race Condition Fixes - Server
 
@@ -108,44 +108,44 @@
 
 ## 14. Log Viewer Memory Fixes - Server
 
-- [ ] 14.1 Implement log streaming with 64KB chunks in log endpoint
-- [ ] 14.2 Add pagination parameters (offset, limit) to log API
-- [ ] 14.3 Update GET /api/logs/:taskId/:runId to support range requests
-- [ ] 14.4 Add file size metadata to log endpoint response headers
-- [ ] 14.5 Return 413 Payload Too Large for files >50MB without confirmation
+- [x] 14.1 Implement log streaming with 64KB chunks in log endpoint
+- [x] 14.2 Add pagination parameters (offset, limit) to log API
+- [x] 14.3 Update GET /api/logs/:taskId/:runId to support range requests
+- [x] 14.4 Add file size metadata to log endpoint response headers
+- [x] 14.5 Return 413 Payload Too Large for files >50MB without confirmation
 
 ## 15. Log Viewer Memory Fixes - Client
 
-- [ ] 15.1 Install and configure virtual scrolling library (react-window or react-virtualized)
-- [ ] 15.2 Update LogViewer component to use virtual list for line rendering
-- [ ] 15.3 Implement initial load of 1000 lines only
-- [ ] 15.4 Add infinite scroll handler to load next 1000 lines on scroll
-- [ ] 15.5 Keep only visible + buffer lines in DOM (max 200 elements)
-- [ ] 15.6 Add file size warning modal for files >10MB
-- [ ] 15.7 Show size and suggest alternatives for files >50MB
+- [x] 15.1 Install and configure virtual scrolling library (react-window or react-virtualized)
+- [x] 15.2 Update LogViewer component to use virtual list for line rendering
+- [x] 15.3 Implement initial load of 1000 lines only
+- [x] 15.4 Add infinite scroll handler to load next 1000 lines on scroll
+- [x] 15.5 Keep only visible + buffer lines in DOM (max 200 elements)
+- [x] 15.6 Add file size warning modal for files >10MB
+- [x] 15.7 Show size and suggest alternatives for files >50MB
 
 ## 16. Directory Tree Auto-Refresh
 
-- [ ] 16.1 Add polling interval (5 seconds) to directory tree component
-- [ ] 16.2 Implement change detection by comparing session count and max timestamp
-- [ ] 16.3 Rebuild directory tree only when changes detected
-- [ ] 16.4 Preserve expanded/collapsed state during rebuilds
-- [ ] 16.5 Add manual refresh button to directory tree header
-- [ ] 16.6 Display "Last updated: [time]" timestamp below tree
-- [ ] 16.7 Add loading indicator during tree rebuild
+- [x] 16.1 Add polling interval (5 seconds) to directory tree component
+- [x] 16.2 Implement change detection by comparing session count and max timestamp
+- [x] 16.3 Rebuild directory tree only when changes detected
+- [x] 16.4 Preserve expanded/collapsed state during rebuilds
+- [x] 16.5 Add manual refresh button to directory tree header
+- [x] 16.6 Display "Last updated: [time]" timestamp below tree
+- [x] 16.7 Add loading indicator during tree rebuild
 
 ## 17. Task Control Operation Feedback
 
-- [ ] 17.1 Install toast notification library (react-hot-toast or similar)
-- [ ] 17.2 Add toast provider to application root
-- [ ] 17.3 Show "Starting task..." toast on control operation start
-- [ ] 17.4 Update toast to success with checkmark on operation complete
-- [ ] 17.5 Show error toast with launchctl error message on failure
-- [ ] 17.6 Auto-dismiss success toasts after 3 seconds
-- [ ] 17.7 Keep error toasts visible until manual dismissal
-- [ ] 17.8 Add inline spinner to task card during operation
-- [ ] 17.9 Disable control buttons during operation
-- [ ] 17.10 Auto-refresh task status 2 seconds after operation completes
+- [x] 17.1 Install toast notification library (react-hot-toast or similar)
+- [x] 17.2 Add toast provider to application root
+- [x] 17.3 Show "Starting task..." toast on control operation start
+- [x] 17.4 Update toast to success with checkmark on operation complete
+- [x] 17.5 Show error toast with launchctl error message on failure
+- [x] 17.6 Auto-dismiss success toasts after 3 seconds
+- [x] 17.7 Keep error toasts visible until manual dismissal
+- [x] 17.8 Add inline spinner to task card during operation
+- [x] 17.9 Disable control buttons during operation
+- [x] 17.10 Auto-refresh task status 2 seconds after operation completes
 
 ## 18. Testing and Validation
 

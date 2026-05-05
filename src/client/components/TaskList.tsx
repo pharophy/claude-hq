@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { api } from '../lib/client';
+import { LogViewer } from './LogViewer';
 
 export function TaskList() {
   const [tasks, setTasks] = useState<any[]>([]);
@@ -62,6 +64,13 @@ export function TaskList() {
   }
 
   async function handleControl(taskId: string, action: 'start' | 'stop') {
+    const task = tasks.find(t => t.label === taskId);
+    const actionText = action === 'start' ? 'Starting' : 'Stopping';
+    const taskName = task?.label || taskId;
+
+    // Show loading toast
+    const loadingToast = toast.loading(`${actionText} ${taskName}...`);
+
     setControllingTask(prev => ({ ...prev, [taskId]: true }));
     try {
       let result;
@@ -71,27 +80,37 @@ export function TaskList() {
         result = await api.tasks.stop(taskId);
       }
 
-      // Show result message
       if (!result.success) {
-        alert(`Failed to ${action}: ${result.message}`);
+        // Show error toast
+        toast.error(result.message || `Failed to ${action} ${taskName}`, {
+          id: loadingToast,
+        });
       } else {
-        // For scheduled tasks (not long-running), show success message
-        const task = tasks.find(t => t.label === taskId);
-        if (action === 'start' && !task?.keepAlive) {
-          alert(`Task "${taskId}" executed successfully!\n\nThis is a scheduled task that runs and exits. Check the logs to see the output.`);
-        }
+        // Show success toast
+        const successMessage = action === 'start'
+          ? (task?.keepAlive ? `Started ${taskName}` : `Executed ${taskName}`)
+          : `Stopped ${taskName}`;
+
+        toast.success(successMessage, {
+          id: loadingToast,
+          icon: '✓',
+        });
       }
 
-      // Reload tasks and logs
-      await loadTasks();
+      // Reload tasks after 2 seconds to allow status to update
+      setTimeout(async () => {
+        await loadTasks();
+      }, 2000);
 
       // If we just started a task, expand its logs
       if (action === 'start' && result.success) {
         setTimeout(() => loadTaskLogs(taskId, true), 1000);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error(`Failed to ${action} task:`, error);
-      alert(`Error: ${error}`);
+      toast.error(error.message || `Error ${action}ing ${taskName}`, {
+        id: loadingToast,
+      });
     } finally {
       setControllingTask(prev => ({ ...prev, [taskId]: false }));
     }
@@ -144,17 +163,19 @@ export function TaskList() {
                   </button>
                   <button
                     onClick={() => handleControl(task.label, 'start')}
-                    className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                     disabled={task.status === 'running' || controllingTask[task.label]}
                     title={task.keepAlive === false ? 'Run task now (executes and exits)' : 'Start service'}
                   >
+                    {controllingTask[task.label] && <span className="inline-block animate-spin">⟳</span>}
                     {controllingTask[task.label] ? 'Starting...' : task.keepAlive === false ? 'Run Now' : 'Start'}
                   </button>
                   <button
                     onClick={() => handleControl(task.label, 'stop')}
-                    className="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                     disabled={task.status !== 'running' || controllingTask[task.label]}
                   >
+                    {controllingTask[task.label] && <span className="inline-block animate-spin">⟳</span>}
                     {controllingTask[task.label] ? 'Stopping...' : 'Stop'}
                   </button>
                 </div>
@@ -182,25 +203,12 @@ export function TaskList() {
                               Exit: {run.exitCode ?? 'N/A'}
                             </span>
                           </div>
-                          {run.stdout && run.stdout.length > 0 && (
-                            <div className="mb-2">
-                              <div className="text-xs text-gray-500 mb-1">stdout:</div>
-                              <pre className="text-xs bg-white p-2 rounded overflow-x-auto max-h-40 overflow-y-auto whitespace-pre-wrap">
-                                {run.stdout}
-                              </pre>
-                            </div>
-                          )}
-                          {run.stderr && run.stderr.length > 0 && (
-                            <div>
-                              <div className="text-xs text-red-600 mb-1">stderr:</div>
-                              <pre className="text-xs bg-red-50 p-2 rounded overflow-x-auto max-h-40 overflow-y-auto whitespace-pre-wrap">
-                                {run.stderr}
-                              </pre>
-                            </div>
-                          )}
-                          {(!run.stdout || run.stdout.length === 0) && (!run.stderr || run.stderr.length === 0) && (
-                            <div className="text-xs text-gray-400">No output captured</div>
-                          )}
+                          <LogViewer
+                            stdout={run.stdout}
+                            stderr={run.stderr}
+                            taskId={task.label}
+                            runId={run.runId}
+                          />
                         </div>
                       ))
                     )}

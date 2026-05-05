@@ -41,13 +41,16 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",
     "@fission-ai/openspec": "github:Fission-AI/OpenSpec",
+    "@types/react-window": "^1.8.8",
     "better-sqlite3": "^11.7.0",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.21.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
+    "react-hot-toast": "^2.6.0",
     "react-router-dom": "^7.1.0",
+    "react-window": "^2.2.7",
     "uuid": "^11.0.4"
   }
 }

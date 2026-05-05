@@ -44,8 +44,69 @@ export class AdminServer {
   }
 
   private setupRoutes(): void {
-    this.app.get('/health', (req: Request, res: Response) => {
-      res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    this.app.get('/health', async (req: Request, res: Response) => {
+      try {
+        const health: any = {
+          status: 'healthy',
+          timestamp: new Date().toISOString(),
+          checks: {}
+        };
+
+        // Check session database
+        try {
+          const sessions = await this.sessionDb.getActiveSessions();
+          health.checks.sessionDatabase = {
+            status: 'healthy',
+            sessionCount: sessions.length
+          };
+        } catch (error: any) {
+          health.status = 'unhealthy';
+          health.checks.sessionDatabase = {
+            status: 'unhealthy',
+            error: error.message
+          };
+        }
+
+        // Check error database
+        try {
+          const errorCount = this.errorDb.getNewErrorCount();
+          health.checks.errorDatabase = {
+            status: 'healthy',
+            errorCount
+          };
+        } catch (error: any) {
+          health.status = 'unhealthy';
+          health.checks.errorDatabase = {
+            status: 'unhealthy',
+            error: error.message
+          };
+        }
+
+        // Check launchd service
+        try {
+          const tasks = await this.launchdService.listTasks();
+          health.checks.launchdService = {
+            status: 'healthy',
+            taskCount: tasks.length
+          };
+        } catch (error: any) {
+          health.status = 'unhealthy';
+          health.checks.launchdService = {
+            status: 'unhealthy',
+            error: error.message
+          };
+        }
+
+        const statusCode = health.status === 'healthy' ? 200 : 503;
+        res.status(statusCode).json(health);
+      } catch (error) {
+        console.error('Health check error:', error);
+        res.status(503).json({
+          status: 'unhealthy',
+          timestamp: new Date().toISOString(),
+          error: 'Health check failed'
+        });
+      }
     });
 
     this.app.get('/api/sessions/active', (req: Request, res: Response) => {
@@ -466,6 +527,56 @@ export class AdminServer {
       } catch (error) {
         console.error('Error fetching grouped errors:', error);
         res.status(500).json({ error: 'Failed to fetch grouped errors' });
+      }
+    });
+
+    this.app.get('/api/health', async (req: Request, res: Response) => {
+      try {
+        const health: any = {
+          status: 'healthy',
+          timestamp: new Date().toISOString(),
+          checks: {}
+        };
+
+        // Check session database
+        try {
+          const sessions = await this.sessionDb.getActiveSessions();
+          health.checks.sessionDatabase = {
+            status: 'healthy',
+            sessionCount: sessions.length
+          };
+        } catch (error: any) {
+          health.status = 'unhealthy';
+          health.checks.sessionDatabase = {
+            status: 'unhealthy',
+            error: error.message
+          };
+        }
+
+        // Check error database
+        try {
+          const errorCount = this.errorDb.getNewErrorCount();
+          health.checks.errorDatabase = {
+            status: 'healthy',
+            errorCount
+          };
+        } catch (error: any) {
+          health.status = 'unhealthy';
+          health.checks.errorDatabase = {
+            status: 'unhealthy',
+            error: error.message
+          };
+        }
+
+        const statusCode = health.status === 'healthy' ? 200 : 503;
+        res.status(statusCode).json(health);
+      } catch (error) {
+        console.error('Health check error:', error);
+        res.status(503).json({
+          status: 'unhealthy',
+          timestamp: new Date().toISOString(),
+          error: 'Health check failed'
+        });
       }
     });
 

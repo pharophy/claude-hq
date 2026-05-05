@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Service Identification -->
+    <key>Label</key>
+    <string>com.anthropic.claude-admin</string>
+
+    <!-- Program Configuration -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{NODE_PATH}}</string>
+        <string>{{WORKING_DIR}}/node_modules/.bin/tsx</string>
+        <string>{{WORKING_DIR}}/src/server/adminServer.ts</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>{{WORKING_DIR}}</string>
+
+    <!-- Auto-start Configuration -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- Auto-restart Configuration -->
+    <key>KeepAlive</key>
+    <true/>
+
+    <!-- Prevent rapid restart loops (10 seconds between restarts) -->
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+
+    <!-- Logging -->
+    <key>StandardOutPath</key>
+    <string>{{HOME}}/Library/Logs/claude-admin/output.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>{{HOME}}/Library/Logs/claude-admin/error.log</string>
+
+    <!-- Environment Variables -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PORT</key>
+        <string>3737</string>
+        <key>NODE_ENV</key>
+        <string>production</string>
+        <key>PATH</key>
+        <string>/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin</string>
+        <key>HOME</key>
+        <string>{{HOME}}</string>
+    </dict>
+
+    <!-- Security: Run as current user -->
+    <key>UserName</key>
+    <string>{{USER}}</string>
+
+    <!-- Only run in GUI sessions (not on SSH) -->
+    <key>LimitLoadToSessionType</key>
+    <string>Aqua</string>
+
+    <!-- Process Management -->
+    <key>AbandonProcessGroup</key>
+    <true/>
+
+    <!-- Lower priority than interactive processes -->
+    <key>Nice</key>
+    <integer>5</integer>
+</dict>
+</plist>

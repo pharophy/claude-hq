@@ -12,6 +12,8 @@
     "build": "npm run build:server && npm run build:client",
     "start": "node dist/server/index.js",
     "start:server": "tsx src/server/index.ts",
+    "install-service": "./scripts/install-service.sh",
+    "uninstall-service": "./scripts/uninstall-service.sh",
     "test": "vitest",
     "test:ui": "vitest --ui"
   },

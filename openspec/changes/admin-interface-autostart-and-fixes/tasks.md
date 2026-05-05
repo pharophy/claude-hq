@@ -34,36 +34,36 @@
 
 ## 5. Session Resume Bug Fix
 
-- [ ] 5.1 Debug Resume button to identify why session ID is missing from command
-- [ ] 5.2 Fix resume command generation to include session ID parameter
-- [ ] 5.3 Ensure clipboard contains complete command: `claude resume <session-id>`
-- [ ] 5.4 Test Resume button copies working command for both active and historical sessions
-- [ ] 5.5 Verify copied command successfully resumes the correct session
+- [x] 5.1 Debug Resume button to identify why session ID is missing from command
+- [x] 5.2 Fix resume command generation to include session ID parameter
+- [x] 5.3 Ensure clipboard contains complete command: `claude resume <session-id>`
+- [x] 5.4 Test Resume button copies working command for both active and historical sessions
+- [x] 5.5 Verify copied command successfully resumes the correct session
 ## 6. Launchd Service Configuration
 
-- [ ] 6.1 Create launchd plist template at scripts/com.anthropic.claude-admin.plist.template
-- [ ] 6.2 Add Label, ProgramArguments, WorkingDirectory keys to plist
-- [ ] 6.3 Configure RunAtLoad=true and KeepAlive=true for auto-restart
-- [ ] 6.4 Set StandardOutPath and StandardErrorPath to ~/Library/Logs/claude-admin/
-- [ ] 6.5 Add EnvironmentVariables for PORT and NODE_ENV
-- [ ] 6.6 Configure ThrottleInterval=10 to prevent rapid restart loops
+- [x] 6.1 Create launchd plist template at scripts/com.anthropic.claude-admin.plist.template
+- [x] 6.2 Add Label, ProgramArguments, WorkingDirectory keys to plist
+- [x] 6.3 Configure RunAtLoad=true and KeepAlive=true for auto-restart
+- [x] 6.4 Set StandardOutPath and StandardErrorPath to ~/Library/Logs/claude-admin/
+- [x] 6.5 Add EnvironmentVariables for PORT and NODE_ENV
+- [x] 6.6 Configure ThrottleInterval=10 to prevent rapid restart loops
 
 ## 7. Service Installation Scripts
 
-- [ ] 7.1 Create install-service.sh script to generate plist from template
-- [ ] 7.2 Add plist generation logic that replaces {{HOME}} and {{WORKING_DIR}} placeholders
-- [ ] 7.3 Add script to create ~/Library/Logs/claude-admin/ directory
-- [ ] 7.4 Add launchctl load command to install-service.sh
-- [ ] 7.5 Create uninstall-service.sh script with launchctl unload
-- [ ] 7.6 Add npm scripts for install-service and uninstall-service
+- [x] 7.1 Create install-service.sh script to generate plist from template
+- [x] 7.2 Add plist generation logic that replaces {{HOME}} and {{WORKING_DIR}} placeholders
+- [x] 7.3 Add script to create ~/Library/Logs/claude-admin/ directory
+- [x] 7.4 Add launchctl load command to install-service.sh
+- [x] 7.5 Create uninstall-service.sh script with launchctl unload
+- [x] 7.6 Add npm scripts for install-service and uninstall-service
 - [ ] 7.7 Update README with service installation instructions
 
 ## 8. Health Check Endpoint
 
-- [ ] 8.1 Add GET /api/health endpoint to Express server
-- [ ] 8.2 Implement database connectivity check in health endpoint
-- [ ] 8.3 Return 200 OK with {"status": "healthy"} when all checks pass
-- [ ] 8.4 Return 503 Service Unavailable with error details on failure
+- [x] 8.1 Add GET /api/health endpoint to Express server
+- [x] 8.2 Implement database connectivity check in health endpoint
+- [x] 8.3 Return 200 OK with {"status": "healthy"} when all checks pass
+- [x] 8.4 Return 503 Service Unavailable with error details on failure
 - [ ] 8.5 Add health endpoint to API documentation
 
 ## 9. Database Error Handling - Session Database

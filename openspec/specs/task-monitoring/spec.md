@@ -1,49 +1,88 @@
 ## ADDED Requirements
 
-### Requirement: List launchd tasks
-The system SHALL display all Claude-created launchd tasks with their current status.
+### Requirement: Task control operations must work
+The system SHALL properly execute Start and Stop operations for launchd tasks.
 
-#### Scenario: View task list
-- **WHEN** user opens the task monitoring view
-- **THEN** system displays all launchd tasks created by Claude Code with their labels and status
+#### Scenario: Start button functionality
+- **WHEN** user clicks Start button on a stopped task
+- **THEN** system SHALL execute launchctl start command and task SHALL begin running
 
-#### Scenario: Show task status
-- **WHEN** user views a launchd task
-- **THEN** system displays whether the task is loaded, running, or stopped
+#### Scenario: Stop button functionality
+- **WHEN** user clicks Stop button on a running task
+- **THEN** system SHALL execute launchctl stop command and task SHALL stop running
 
-### Requirement: Display task configuration
-The system SHALL show configuration details for each launchd task including schedule, command, and working directory.
+#### Scenario: Verify control operations
+- **WHEN** a control operation is executed
+- **THEN** system SHALL verify the operation succeeded by checking task status
 
-#### Scenario: View task details
-- **WHEN** user selects a launchd task
-- **THEN** system displays the task's cron schedule or interval, command being executed, and working directory
+### Requirement: Display running task status
+The system SHALL show whether a task instance is currently running.
 
-#### Scenario: View task plist
-- **WHEN** user requests to see raw configuration
-- **THEN** system displays the launchd plist file content
+#### Scenario: Show running badge
+- **WHEN** a task has an active running instance
+- **THEN** the task card SHALL display a "Running" badge
 
-### Requirement: Show task run history
-The system SHALL display historical run information for each launchd task including start time, duration, and exit code.
+#### Scenario: Show task PID
+- **WHEN** a task is running
+- **THEN** the task card SHALL display the process ID (PID) of the running instance
 
-#### Scenario: View recent runs
-- **WHEN** user selects a launchd task
-- **THEN** system displays the 50 most recent runs with timestamps, duration, and exit codes
+#### Scenario: Update status in real-time
+- **WHEN** task status changes (starts or stops)
+- **THEN** the UI SHALL update the running status within 2 seconds
 
-#### Scenario: Filter runs by status
-- **WHEN** user filters by exit code (success/failure)
-- **THEN** system displays only runs matching that criteria
+### Requirement: Live log streaming for running tasks
+The system SHALL provide live log streaming for tasks that are currently running.
 
-### Requirement: Enable task control
-The system SHALL allow users to manually start, stop, load, and unload launchd tasks.
+#### Scenario: Show live logs button
+- **WHEN** a task is running
+- **THEN** the task detail view SHALL display a "View Live Logs" button
 
-#### Scenario: Start a task
-- **WHEN** user clicks "Start" on a stopped task
-- **THEN** system executes the task immediately and shows the output
+#### Scenario: Stream live logs
+- **WHEN** user clicks "View Live Logs"
+- **THEN** system SHALL open a log viewer that streams new log lines in real-time
 
-#### Scenario: Stop a running task
-- **WHEN** user clicks "Stop" on a running task
-- **THEN** system terminates the task and updates the status
+#### Scenario: Auto-update logs
+- **WHEN** the running task writes new log output
+- **THEN** the live log viewer SHALL automatically append the new lines
 
-#### Scenario: Unload a task
-- **WHEN** user clicks "Unload" on a loaded task
-- **THEN** system unloads the task from launchd and marks it as unloaded
+#### Scenario: Hide live logs when stopped
+- **WHEN** a task stops running
+- **THEN** the "View Live Logs" button SHALL disappear or be disabled
+
+### Requirement: Display operation feedback with toast notifications
+The system SHALL show toast notifications for all task control operations to inform users of success or failure.
+
+#### Scenario: Show operation start notification
+- **WHEN** user initiates a task control operation (start/stop/load/unload)
+- **THEN** system SHALL display a toast notification indicating the operation is in progress
+
+#### Scenario: Show success notification
+- **WHEN** a task control operation completes successfully
+- **THEN** system SHALL update the toast to show success with a checkmark icon
+
+#### Scenario: Show failure notification
+- **WHEN** a task control operation fails
+- **THEN** system SHALL display an error toast with the failure message from launchctl
+
+#### Scenario: Auto-dismiss success toasts
+- **WHEN** an operation succeeds
+- **THEN** the success toast SHALL auto-dismiss after 3 seconds
+
+#### Scenario: Keep error toasts visible
+- **WHEN** an operation fails
+- **THEN** the error toast SHALL remain visible until user dismisses it manually
+
+### Requirement: Show inline operation status
+The system SHALL display inline loading indicators on task cards during operations.
+
+#### Scenario: Show spinner during operation
+- **WHEN** a control operation is in progress for a task
+- **THEN** the task card SHALL display a spinner icon
+
+#### Scenario: Disable controls during operation
+- **WHEN** a control operation is in progress for a task
+- **THEN** all control buttons for that task SHALL be disabled
+
+#### Scenario: Auto-refresh after operation
+- **WHEN** a control operation completes
+- **THEN** system SHALL refresh the task status from launchd after 2 seconds

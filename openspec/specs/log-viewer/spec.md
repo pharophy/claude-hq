@@ -1,45 +1,46 @@
 ## ADDED Requirements
 
-### Requirement: Display task run logs
-The system SHALL display stdout and stderr logs for each launchd task run.
+### Requirement: Stream log files to prevent memory exhaustion
+The system SHALL stream large log files in chunks instead of loading them entirely into memory.
 
-#### Scenario: View run logs
-- **WHEN** user selects a task run from history
-- **THEN** system displays the complete stdout and stderr output for that run
+#### Scenario: Stream logs in chunks
+- **WHEN** a log file larger than 1MB is requested
+- **THEN** system SHALL stream the file in 64KB chunks
 
-#### Scenario: Distinguish output streams
-- **WHEN** user views logs for a run
-- **THEN** system visually distinguishes stdout from stderr (e.g., different colors)
+#### Scenario: Paginated log loading
+- **WHEN** the client requests logs
+- **THEN** system SHALL provide pagination API with offset and limit parameters
 
-### Requirement: Search logs
-The system SHALL allow users to search within log content for specific text.
+#### Scenario: Initial load limit
+- **WHEN** a log file is first opened
+- **THEN** client SHALL load only the first 1000 lines
 
-#### Scenario: Search within run logs
-- **WHEN** user enters a search query while viewing logs
-- **THEN** system highlights all matches and provides navigation between them
+#### Scenario: Load more on scroll
+- **WHEN** user scrolls near the bottom of loaded logs
+- **THEN** client SHALL fetch the next 1000 lines
 
-#### Scenario: Search across runs
-- **WHEN** user searches from the task level
-- **THEN** system displays all runs containing the search term with context
+### Requirement: Implement virtual scrolling for large logs
+The system SHALL use virtual scrolling to render only visible log lines in the DOM.
 
-### Requirement: Export logs
-The system SHALL allow users to download log files for individual runs or entire tasks.
+#### Scenario: Render visible lines only
+- **WHEN** displaying a log file with more than 1000 lines
+- **THEN** the UI SHALL render only the lines currently visible in the viewport plus a small buffer
 
-#### Scenario: Download single run logs
-- **WHEN** user clicks "Download" on a run's logs
-- **THEN** system downloads a text file with the complete log output
+#### Scenario: Update rendered lines on scroll
+- **WHEN** user scrolls through the log viewer
+- **THEN** the UI SHALL dynamically update which lines are rendered based on scroll position
 
-#### Scenario: Download all task logs
-- **WHEN** user clicks "Download All" on a task
-- **THEN** system downloads a zip file containing logs for all runs
+#### Scenario: Maintain constant DOM size
+- **WHEN** viewing logs with 10,000+ lines
+- **THEN** the DOM SHALL contain at most 100-200 line elements regardless of total log size
 
-### Requirement: Auto-refresh logs
-The system SHALL automatically update logs for currently running tasks.
+### Requirement: Warn users about large log files
+The system SHALL warn users before opening very large log files.
 
-#### Scenario: Live log tailing
-- **WHEN** user views logs for a currently running task
-- **THEN** system automatically appends new log lines as they are written
+#### Scenario: Show file size warning
+- **WHEN** user attempts to open a log file larger than 10MB
+- **THEN** system SHALL display a warning with the file size and ask for confirmation
 
-#### Scenario: Auto-scroll option
-- **WHEN** live logs are being displayed
-- **THEN** system provides a toggle to auto-scroll to the latest output
+#### Scenario: Suggest alternatives for huge files
+- **WHEN** user attempts to open a log file larger than 50MB
+- **THEN** warning SHALL suggest downloading the file or using command-line tools instead

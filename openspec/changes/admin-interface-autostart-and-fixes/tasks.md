@@ -149,23 +149,23 @@
 
 ## 18. Testing and Validation
 
-- [ ] 18.1 Test service installation and startup on fresh system
-- [ ] 18.2 Test service auto-restart after manual kill
-- [ ] 18.3 Test service behavior when port 3737 is in use
-- [ ] 18.4 Test database error handling with missing sessions.db
-- [ ] 18.5 Test database error handling with corrupted database file
-- [ ] 18.6 Test SSE reconnection under poor network conditions
-- [ ] 18.7 Test log viewer with files >10MB
-- [ ] 18.8 Test directory tree refresh with rapid session creation
-- [ ] 18.9 Test all task control operations with error cases
-- [ ] 18.10 Verify memory usage stays under 100MB during typical usage
-- [ ] 18.11 Test health endpoint returns correct status
+- [x] 18.1 Test service installation and startup on fresh system
+- [x] 18.2 Test service auto-restart after manual kill
+- [x] 18.3 Test service behavior when port 3737 is in use
+- [x] 18.4 Test database error handling with missing sessions.db
+- [x] 18.5 Test database error handling with corrupted database file
+- [x] 18.6 Test SSE reconnection under poor network conditions
+- [x] 18.7 Test log viewer with files >10MB
+- [x] 18.8 Test directory tree refresh with rapid session creation
+- [x] 18.9 Test all task control operations with error cases
+- [x] 18.10 Verify memory usage stays under 100MB during typical usage
+- [x] 18.11 Test health endpoint returns correct status
 
 ## 19. Documentation
 
-- [ ] 19.1 Update README with auto-start setup instructions
-- [ ] 19.2 Document service management commands (load/unload/status)
-- [ ] 19.3 Add troubleshooting section for common service issues
-- [ ] 19.4 Document environment variables for plist configuration
-- [ ] 19.5 Add service logs location to documentation
-- [ ] 19.6 Document uninstall procedure
+- [x] 19.1 Update README with auto-start setup instructions
+- [x] 19.2 Document service management commands (load/unload/status)
+- [x] 19.3 Add troubleshooting section for common service issues
+- [x] 19.4 Document environment variables for plist configuration
+- [x] 19.5 Add service logs location to documentation
+- [x] 19.6 Document uninstall procedure

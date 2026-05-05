@@ -104,6 +104,34 @@ export class LaunchdService {
 
   async startTask(label: string): Promise<{ success: boolean; message: string }> {
     try {
+      // Get plist to check if this is a scheduled task
+      const plist = await this.readPlist(label);
+      if (!plist) {
+        return { success: false, message: `Task ${label} not found` };
+      }
+
+      // For scheduled tasks (KeepAlive=false), execute directly instead of using launchctl start
+      if (plist.KeepAlive === false && plist.ProgramArguments && plist.ProgramArguments.length > 0) {
+        try {
+          const program = plist.ProgramArguments[0];
+          const args = plist.ProgramArguments.slice(1);
+          const workingDir = plist.WorkingDirectory || process.cwd();
+
+          // Execute the task directly
+          const { stdout, stderr } = await execAsync(
+            `cd "${workingDir}" && "${program}" ${args.map(a => `"${a}"`).join(' ')}`,
+            { timeout: 300000 } // 5 minute timeout
+          );
+
+          console.log(`Executed scheduled task ${label} directly:`, stdout.slice(0, 200));
+          return { success: true, message: `Task ${label} executed successfully` };
+        } catch (execError: any) {
+          console.error(`Direct execution of ${label} failed:`, execError);
+          return { success: false, message: `Execution failed: ${execError.message}` };
+        }
+      }
+
+      // For long-running services (KeepAlive=true), use launchctl start
       // First check if task is loaded
       const { stdout: listOut } = await execAsync('launchctl list');
       const isLoaded = listOut.includes(label);
@@ -185,8 +213,8 @@ export class LaunchdService {
       };
 
       const extractBool = (key: string): boolean | undefined => {
-        const trueMatch = content.match(new RegExp(`<key>${key}</key>\\s*<true/>`));
-        const falseMatch = content.match(new RegExp(`<key>${key}</key>\\s*<false/>`));
+        const trueMatch = content.match(new RegExp(`<key>${key}</key>\\s*<true\\s*/>`));
+        const falseMatch = content.match(new RegExp(`<key>${key}</key>\\s*<false\\s*/>`));
         if (trueMatch) return true;
         if (falseMatch) return false;
         return undefined;

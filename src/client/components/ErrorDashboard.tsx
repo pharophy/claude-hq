@@ -7,6 +7,7 @@ export function ErrorDashboard() {
   const [viewMode, setViewMode] = useState<'list' | 'grouped'>('list');
   const [errorCount, setErrorCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     loadErrors();
@@ -57,6 +58,18 @@ export function ErrorDashboard() {
     }
   }
 
+  function toggleGroup(taskLabel: string) {
+    setExpandedGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(taskLabel)) {
+        next.delete(taskLabel);
+      } else {
+        next.add(taskLabel);
+      }
+      return next;
+    });
+  }
+
   if (loading) return <div className="text-center py-8">Loading...</div>;
 
   return (
@@ -98,18 +111,29 @@ export function ErrorDashboard() {
                     <div className="flex items-center gap-2 mb-1">
                       <h3 className="font-bold text-lg">{error.taskLabel}</h3>
                       <span className={`px-2 py-1 rounded text-xs font-medium ${
-                        error.exitCode === 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        error.exitCode === 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'
                       }`}>
                         Exit: {error.exitCode}
                       </span>
                     </div>
-                    <p className="text-sm text-gray-600">
+                    <p className="text-sm text-gray-600 mb-2">
                       {new Date(error.timestamp).toLocaleString()}
                     </p>
-                    {error.stderrExcerpt && (
-                      <pre className="mt-2 text-xs bg-gray-100 p-2 rounded overflow-x-auto">
-                        {error.stderrExcerpt}
-                      </pre>
+                    {error.stderr && error.stderr.length > 0 && (
+                      <div className="mt-2">
+                        <div className="text-xs text-red-600 mb-1 font-semibold">Error Output:</div>
+                        <pre className="text-xs bg-red-50 p-3 rounded overflow-x-auto max-h-60 overflow-y-auto whitespace-pre-wrap border border-red-200">
+                          {error.stderr}
+                        </pre>
+                      </div>
+                    )}
+                    {error.stdout && error.stdout.length > 0 && (
+                      <div className="mt-2">
+                        <div className="text-xs text-gray-600 mb-1 font-semibold">Context (stdout):</div>
+                        <pre className="text-xs bg-gray-50 p-3 rounded overflow-x-auto max-h-40 overflow-y-auto whitespace-pre-wrap border border-gray-200">
+                          {error.stdout}
+                        </pre>
+                      </div>
                     )}
                   </div>
                   <button
@@ -128,27 +152,83 @@ export function ErrorDashboard() {
           {grouped.length === 0 ? (
             <div className="text-gray-500">No error groups found</div>
           ) : (
-            grouped.map((group) => (
-              <div key={group.taskLabel} className="bg-white shadow rounded-lg p-4">
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <h3 className="font-semibold">{group.taskLabel}</h3>
-                    <p className="text-sm text-gray-600">
-                      {group.errorCount} errors | Failure rate: {group.failureRate}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      Latest: {new Date(group.latestError).toLocaleString()}
-                    </p>
+            grouped.map((group) => {
+              const isExpanded = expandedGroups.has(group.taskLabel);
+              const groupErrors = errors.filter(e => e.taskLabel === group.taskLabel);
+
+              return (
+                <div key={group.taskLabel} className="bg-white shadow rounded-lg p-4">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => toggleGroup(group.taskLabel)}
+                          className="text-gray-600 hover:text-gray-900"
+                        >
+                          {isExpanded ? '▼' : '▶'}
+                        </button>
+                        <h3 className="font-semibold text-lg">{group.taskLabel}</h3>
+                      </div>
+                      <p className="text-sm text-gray-600 ml-6">
+                        {group.errorCount} errors out of {group.totalRuns} total runs | Failure rate: {group.failureRate}
+                      </p>
+                      <p className="text-sm text-gray-600 ml-6">
+                        Latest error: {new Date(group.latestError).toLocaleString()}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => handleDismissAll(group.taskLabel)}
+                      className="px-3 py-1 bg-gray-500 text-white rounded text-sm hover:bg-gray-600"
+                    >
+                      Dismiss All
+                    </button>
                   </div>
-                  <button
-                    onClick={() => handleDismissAll(group.taskLabel)}
-                    className="px-3 py-1 bg-gray-500 text-white rounded text-sm hover:bg-gray-600"
-                  >
-                    Dismiss All
-                  </button>
+
+                  {isExpanded && (
+                    <div className="mt-4 border-t pt-4 space-y-3">
+                      {groupErrors.map((error) => (
+                        <div key={error.id} className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                          <div className="flex justify-between items-start mb-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-1 rounded text-xs font-medium ${
+                                error.exitCode === 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'
+                              }`}>
+                                Exit: {error.exitCode}
+                              </span>
+                              <span className="text-sm text-gray-600">
+                                {new Date(error.timestamp).toLocaleString()}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => handleDismiss(error.id)}
+                              className="px-2 py-1 bg-gray-400 text-white rounded text-xs hover:bg-gray-500"
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                          {error.stderr && error.stderr.length > 0 && (
+                            <div className="mt-2">
+                              <div className="text-xs text-red-600 mb-1 font-semibold">Error Output:</div>
+                              <pre className="text-xs bg-red-50 p-3 rounded overflow-x-auto max-h-60 overflow-y-auto whitespace-pre-wrap border border-red-200">
+                                {error.stderr}
+                              </pre>
+                            </div>
+                          )}
+                          {error.stdout && error.stdout.length > 0 && (
+                            <div className="mt-2">
+                              <div className="text-xs text-gray-600 mb-1 font-semibold">Context (stdout):</div>
+                              <pre className="text-xs bg-gray-50 p-3 rounded overflow-x-auto max-h-40 overflow-y-auto whitespace-pre-wrap border border-gray-200">
+                                {error.stdout}
+                              </pre>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

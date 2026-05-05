@@ -50,10 +50,9 @@ export function TaskList() {
 
     setLoadingLogs(prev => ({ ...prev, [taskLabel]: true }));
     try {
-      console.log('Loading logs for:', taskLabel);
       const data = await api.tasks.getRuns(taskLabel);
-      console.log('Received logs:', data.runs.length, 'runs for', taskLabel);
-      setLogs(prev => ({ ...prev, [taskLabel]: data.runs }));
+      console.log(`Loaded ${data.runs?.length || 0} runs for ${taskLabel}`);
+      setLogs(prev => ({ ...prev, [taskLabel]: data.runs || [] }));
       setExpandedTask(taskLabel);
     } catch (error) {
       console.error('Failed to load task logs for', taskLabel, ':', error);
@@ -163,40 +162,53 @@ export function TaskList() {
 
               {expandedTask === task.label && logs[task.label] && (
                 <div className="mt-4 border-t pt-4">
-                  <h4 className="font-semibold mb-2">Run History ({logs[task.label].length} runs)</h4>
+                  <h4 className="font-semibold mb-2">
+                    Run History ({logs[task.label].length} runs)
+                    {task.keepAlive === false && ' - Scheduled task executions'}
+                  </h4>
                   <div className="space-y-2 max-h-96 overflow-y-auto">
-                    {logs[task.label].map((run: any, idx: number) => (
-                      <div key={idx} className="border rounded p-3 bg-gray-50">
-                        <div className="flex justify-between items-start mb-2">
-                          <span className="text-sm font-medium">
-                            {new Date(run.timestamp).toLocaleString()}
-                          </span>
-                          <span className={`text-xs px-2 py-1 rounded ${
-                            run.exitCode === 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            Exit: {run.exitCode}
-                          </span>
+                    {logs[task.label].length === 0 ? (
+                      <div className="text-gray-500 text-sm">No runs found</div>
+                    ) : (
+                      logs[task.label].map((run: any, idx: number) => (
+                        <div key={idx} className="border rounded p-3 bg-gray-50">
+                          <div className="flex justify-between items-start mb-2">
+                            <span className="text-sm font-medium">
+                              {run.timestamp ? new Date(run.timestamp).toLocaleString() : 'Unknown time'}
+                            </span>
+                            <span className={`text-xs px-2 py-1 rounded ${
+                              run.exitCode === 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                            }`}>
+                              Exit: {run.exitCode ?? 'N/A'}
+                            </span>
+                          </div>
+                          {run.stdout && run.stdout.length > 0 && (
+                            <div className="mb-2">
+                              <div className="text-xs text-gray-500 mb-1">stdout:</div>
+                              <pre className="text-xs bg-white p-2 rounded overflow-x-auto max-h-40 overflow-y-auto whitespace-pre-wrap">
+                                {run.stdout}
+                              </pre>
+                            </div>
+                          )}
+                          {run.stderr && run.stderr.length > 0 && (
+                            <div>
+                              <div className="text-xs text-red-600 mb-1">stderr:</div>
+                              <pre className="text-xs bg-red-50 p-2 rounded overflow-x-auto max-h-40 overflow-y-auto whitespace-pre-wrap">
+                                {run.stderr}
+                              </pre>
+                            </div>
+                          )}
+                          {(!run.stdout || run.stdout.length === 0) && (!run.stderr || run.stderr.length === 0) && (
+                            <div className="text-xs text-gray-400">No output captured</div>
+                          )}
                         </div>
-                        {run.stdout && (
-                          <div className="mb-2">
-                            <div className="text-xs text-gray-500 mb-1">stdout:</div>
-                            <pre className="text-xs bg-white p-2 rounded overflow-x-auto max-h-40 overflow-y-auto">
-                              {run.stdout}
-                            </pre>
-                          </div>
-                        )}
-                        {run.stderr && (
-                          <div>
-                            <div className="text-xs text-red-600 mb-1">stderr:</div>
-                            <pre className="text-xs bg-red-50 p-2 rounded overflow-x-auto max-h-40 overflow-y-auto">
-                              {run.stderr}
-                            </pre>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                 </div>
+              )}
+              {expandedTask === task.label && !logs[task.label] && (
+                <div className="mt-4 border-t pt-4 text-gray-500">Loading logs...</div>
               )}
             </div>
           ))}

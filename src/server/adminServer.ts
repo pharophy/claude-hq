@@ -227,6 +227,7 @@ export class AdminServer {
       try {
         const { id } = req.params;
         const result = await this.launchdService.startTask(id);
+        console.log(`Started task ${id}:`, result.message);
         res.json(result);
       } catch (error) {
         console.error('Error starting task:', error);
@@ -396,30 +397,33 @@ export class AdminServer {
 
     this.app.get('/api/errors', async (req: Request, res: Response) => {
       try {
-        // Get last 5 runs from ALL launchd tasks
+        // Get ALL runs from ALL launchd tasks and filter for actual errors
         const tasks = await this.launchdService.listTasks();
-        const allRuns: any[] = [];
+        const allErrors: any[] = [];
 
         for (const task of tasks) {
           const logs = await this.launchdService.getTaskLogs(task.label);
-          // Take last 5 runs
-          const recentRuns = logs.slice(0, 5);
-          allRuns.push(...recentRuns.map(log => ({
+          // Filter for actual errors: non-zero exit code OR has stderr content
+          const errorRuns = logs.filter(log =>
+            log.exitCode !== 0 || (log.stderr && log.stderr.trim().length > 0)
+          );
+
+          allErrors.push(...errorRuns.map(log => ({
             id: `${log.taskLabel}-${log.runId}`,
             taskLabel: log.taskLabel,
             runId: log.runId,
             timestamp: log.timestamp || new Date(),
             exitCode: log.exitCode || 0,
-            stderrExcerpt: log.stderr?.slice(-500),
-            stdoutExcerpt: log.stdout?.slice(-200),
+            stderr: log.stderr || '', // Full stderr for debugging
+            stdout: log.stdout || '', // Include stdout for context
             dismissed: false,
           })));
         }
 
-        // Sort by timestamp descending
-        allRuns.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+        // Sort by timestamp descending (most recent first)
+        allErrors.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-        res.json({ errors: allRuns, total: allRuns.length });
+        res.json({ errors: allErrors, total: allErrors.length });
       } catch (error) {
         console.error('Error fetching errors:', error);
         res.status(500).json({ error: 'Failed to fetch errors' });
@@ -428,28 +432,34 @@ export class AdminServer {
 
     this.app.get('/api/errors/grouped', async (req: Request, res: Response) => {
       try {
-        // Get last 5 runs from ALL launchd tasks and group by task
+        // Get ALL runs from ALL launchd tasks, filter for errors, and group by task
         const tasks = await this.launchdService.listTasks();
         const groups: any[] = [];
 
         for (const task of tasks) {
           const logs = await this.launchdService.getTaskLogs(task.label);
-          const recentRuns = logs.slice(0, 5);
+          // Filter for actual errors
+          const errorRuns = logs.filter(log =>
+            log.exitCode !== 0 || (log.stderr && log.stderr.trim().length > 0)
+          );
 
-          if (recentRuns.length > 0) {
-            const errorCount = recentRuns.filter(log => log.exitCode !== 0).length;
-            const failureRate = `${Math.round((errorCount / recentRuns.length) * 100)}%`;
+          if (errorRuns.length > 0) {
+            const totalRuns = logs.length;
+            const failureRate = totalRuns > 0
+              ? `${Math.round((errorRuns.length / totalRuns) * 100)}%`
+              : '0%';
 
             groups.push({
               taskLabel: task.label,
-              errorCount: recentRuns.length, // Show total runs, not just errors
+              errorCount: errorRuns.length,
+              totalRuns,
               failureRate,
-              latestError: recentRuns[0].timestamp || new Date(),
+              latestError: errorRuns[0].timestamp || new Date(),
             });
           }
         }
 
-        // Sort by latest run
+        // Sort by latest error
         groups.sort((a, b) => new Date(b.latestError).getTime() - new Date(a.latestError).getTime());
 
         res.json({ groups });

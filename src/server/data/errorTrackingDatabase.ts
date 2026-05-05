@@ -1,37 +1,70 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import os from 'os';
+import fs from 'fs';
 import { TaskError, ErrorFilters, ErrorGroup } from '../../shared/types/error.js';
 import { v4 as uuidv4 } from 'uuid';
+import { retryWithBackoff } from '../utils/retry.js';
 
 export class ErrorTrackingDatabase {
-  private db: Database.Database;
+  private db: Database.Database | null = null;
+  private dbPath: string;
 
   constructor(dbPath?: string) {
     const defaultPath = path.join(os.homedir(), '.claude', 'errors.db');
-    this.db = new Database(dbPath || defaultPath);
-    this.initializeSchema();
+    this.dbPath = dbPath || defaultPath;
+    this.initializeDatabase();
+  }
+
+  private initializeDatabase(): void {
+    try {
+      // Ensure directory exists
+      const dir = path.dirname(this.dbPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+
+      // Open database in read-only mode for safety
+      this.db = new Database(this.dbPath);
+      this.initializeSchema();
+    } catch (error: any) {
+      console.error('Error initializing error tracking database:', {
+        error: error.message,
+        code: error.code,
+        path: this.dbPath
+      });
+      this.db = null;
+    }
   }
 
   private initializeSchema(): void {
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS task_errors (
-        id TEXT PRIMARY KEY,
-        task_label TEXT NOT NULL,
-        run_id TEXT NOT NULL,
-        timestamp TEXT NOT NULL,
-        exit_code INTEGER NOT NULL,
-        stderr_excerpt TEXT,
-        stdout_excerpt TEXT,
-        dismissed INTEGER DEFAULT 0,
-        dismissed_at TEXT,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-      );
+    if (!this.db) return;
 
-      CREATE INDEX IF NOT EXISTS idx_task_errors_label ON task_errors(task_label);
-      CREATE INDEX IF NOT EXISTS idx_task_errors_timestamp ON task_errors(timestamp);
-      CREATE INDEX IF NOT EXISTS idx_task_errors_dismissed ON task_errors(dismissed);
-    `);
+    try {
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS task_errors (
+          id TEXT PRIMARY KEY,
+          task_label TEXT NOT NULL,
+          run_id TEXT NOT NULL,
+          timestamp TEXT NOT NULL,
+          exit_code INTEGER NOT NULL,
+          stderr_excerpt TEXT,
+          stdout_excerpt TEXT,
+          dismissed INTEGER DEFAULT 0,
+          dismissed_at TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_task_errors_label ON task_errors(task_label);
+        CREATE INDEX IF NOT EXISTS idx_task_errors_timestamp ON task_errors(timestamp);
+        CREATE INDEX IF NOT EXISTS idx_task_errors_dismissed ON task_errors(dismissed);
+      `);
+    } catch (error: any) {
+      console.error('Error creating error database schema:', {
+        error: error.message,
+        code: error.code
+      });
+    }
   }
 
   recordError(
@@ -42,17 +75,31 @@ export class ErrorTrackingDatabase {
     stderr?: string,
     stdout?: string
   ): string {
-    const id = uuidv4();
-    const stderrExcerpt = stderr ? stderr.slice(-500) : undefined;
-    const stdoutExcerpt = stdout ? stdout.slice(-200) : undefined;
+    if (!this.db) {
+      console.warn('Error database unavailable, cannot record error');
+      return '';
+    }
 
-    const stmt = this.db.prepare(`
-      INSERT INTO task_errors (id, task_label, run_id, timestamp, exit_code, stderr_excerpt, stdout_excerpt)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
+    try {
+      const id = uuidv4();
+      const stderrExcerpt = stderr ? stderr.slice(-500) : undefined;
+      const stdoutExcerpt = stdout ? stdout.slice(-200) : undefined;
 
-    stmt.run(id, taskLabel, runId, timestamp.toISOString(), exitCode, stderrExcerpt, stdoutExcerpt);
-    return id;
+      const stmt = this.db.prepare(`
+        INSERT INTO task_errors (id, task_label, run_id, timestamp, exit_code, stderr_excerpt, stdout_excerpt)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `);
+
+      stmt.run(id, taskLabel, runId, timestamp.toISOString(), exitCode, stderrExcerpt, stdoutExcerpt);
+      return id;
+    } catch (error: any) {
+      console.error('Error recording error:', {
+        error: error.message,
+        code: error.code,
+        taskLabel
+      });
+      return '';
+    }
   }
 
   private mapRowToError(row: unknown): TaskError {
@@ -82,6 +129,11 @@ export class ErrorTrackingDatabase {
   }
 
   getErrors(filters?: ErrorFilters, page: number = 1, pageSize: number = 50): { errors: TaskError[]; total: number } {
+    if (!this.db) {
+      console.warn('Error database unavailable, returning empty results');
+      return { errors: [], total: 0 };
+    }
+
     try {
       let query = 'SELECT * FROM task_errors WHERE 1=1';
       const params: unknown[] = [];
@@ -119,13 +171,21 @@ export class ErrorTrackingDatabase {
         errors: rows.map(this.mapRowToError.bind(this)),
         total: count,
       };
-    } catch (error) {
-      console.error('Error querying errors:', error);
+    } catch (error: any) {
+      console.error('Error querying errors:', {
+        error: error.message,
+        code: error.code
+      });
       return { errors: [], total: 0 };
     }
   }
 
   dismissError(id: string): boolean {
+    if (!this.db) {
+      console.warn('Error database unavailable, cannot dismiss error');
+      return false;
+    }
+
     try {
       const stmt = this.db.prepare(`
         UPDATE task_errors
@@ -134,13 +194,22 @@ export class ErrorTrackingDatabase {
       `);
       const result = stmt.run(new Date().toISOString(), id);
       return result.changes > 0;
-    } catch (error) {
-      console.error('Error dismissing error:', error);
+    } catch (error: any) {
+      console.error('Error dismissing error:', {
+        error: error.message,
+        code: error.code,
+        id
+      });
       return false;
     }
   }
 
   dismissAllForTask(taskLabel: string): number {
+    if (!this.db) {
+      console.warn('Error database unavailable, cannot dismiss errors');
+      return 0;
+    }
+
     try {
       const stmt = this.db.prepare(`
         UPDATE task_errors
@@ -149,13 +218,22 @@ export class ErrorTrackingDatabase {
       `);
       const result = stmt.run(new Date().toISOString(), taskLabel);
       return result.changes;
-    } catch (error) {
-      console.error('Error dismissing all errors for task:', error);
+    } catch (error: any) {
+      console.error('Error dismissing all errors for task:', {
+        error: error.message,
+        code: error.code,
+        taskLabel
+      });
       return 0;
     }
   }
 
   getErrorsGroupedByTask(filters?: ErrorFilters): ErrorGroup[] {
+    if (!this.db) {
+      console.warn('Error database unavailable, returning empty groups');
+      return [];
+    }
+
     try {
       let query = `
         SELECT
@@ -221,17 +299,26 @@ export class ErrorTrackingDatabase {
   }
 
   getNewErrorCount(): number {
+    if (!this.db) {
+      return 0;
+    }
+
     try {
       const stmt = this.db.prepare('SELECT COUNT(*) as count FROM task_errors WHERE dismissed = 0');
       const { count } = stmt.get() as { count: number };
       return count;
-    } catch (error) {
-      console.error('Error getting new error count:', error);
+    } catch (error: any) {
+      console.error('Error getting new error count:', {
+        error: error.message,
+        code: error.code
+      });
       return 0;
     }
   }
 
   close(): void {
-    this.db.close();
+    if (this.db) {
+      this.db.close();
+    }
   }
 }

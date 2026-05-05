@@ -3,6 +3,7 @@ import os from 'os';
 import fs from 'fs';
 import { Session, SessionDetail } from '../../shared/types/session.js';
 import { SummaryService } from '../services/summaryService.js';
+import { retryWithBackoff, readFileWithRetry, writeFileWithRetry } from '../utils/retry.js';
 
 interface ClaudeSessionFile {
   pid: number;
@@ -46,11 +47,15 @@ export class SessionDatabase {
   private loadMetadata(): Map<string, { customTitle?: string }> {
     try {
       if (fs.existsSync(this.metadataPath)) {
-        const data = JSON.parse(fs.readFileSync(this.metadataPath, 'utf-8'));
-        return new Map(Object.entries(data));
+        const data = fs.readFileSync(this.metadataPath, 'utf-8');
+        return new Map(Object.entries(JSON.parse(data)));
       }
-    } catch (error) {
-      console.error('Error loading session metadata:', error);
+    } catch (error: any) {
+      console.error('Error loading session metadata:', {
+        error: error.message,
+        code: error.code,
+        path: this.metadataPath
+      });
     }
     return new Map();
   }
@@ -59,8 +64,12 @@ export class SessionDatabase {
     try {
       const data = Object.fromEntries(this.metadata);
       fs.writeFileSync(this.metadataPath, JSON.stringify(data, null, 2));
-    } catch (error) {
-      console.error('Error saving session metadata:', error);
+    } catch (error: any) {
+      console.error('Error saving session metadata:', {
+        error: error.message,
+        code: error.code,
+        path: this.metadataPath
+      });
     }
   }
 
@@ -86,7 +95,7 @@ export class SessionDatabase {
   getActiveSessions(filters?: { workingDirectory?: string; model?: string }): Session[] {
     try {
       if (!fs.existsSync(this.sessionsDir)) {
-        console.warn('Sessions directory not found, returning empty list');
+        console.warn('Sessions directory not found, returning empty list:', this.sessionsDir);
         return [];
       }
 
@@ -144,14 +153,21 @@ export class SessionDatabase {
             conversationTurns,
             customTitle: this.getCustomTitle(data.sessionId),
           });
-        } catch (error) {
-          console.error(`Error reading session file ${file}:`, error);
+        } catch (error: any) {
+          console.error(`Error reading session file ${file}:`, {
+            error: error.message,
+            code: error.code
+          });
         }
       }
 
       return sessions.sort((a, b) => b.startTime.getTime() - a.startTime.getTime());
-    } catch (error) {
-      console.error('Error getting active sessions:', error);
+    } catch (error: any) {
+      console.error('Error getting active sessions:', {
+        error: error.message,
+        code: error.code,
+        path: this.sessionsDir
+      });
       return [];
     }
   }

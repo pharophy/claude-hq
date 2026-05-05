@@ -1,13 +1,17 @@
-import { useState, useEffect } from 'react';
-import * as ReactWindow from 'react-window';
-
-const FixedSizeList = (ReactWindow as any).FixedSizeList;
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { List } from 'react-window';
 
 interface LogViewerProps {
   stdout?: string;
   stderr?: string;
   taskId?: string;
   runId?: string;
+}
+
+interface RowComponentProps {
+  index: number;
+  style: React.CSSProperties;
+  ariaAttributes?: Record<string, any>;
 }
 
 export function LogViewer({ stdout, stderr, taskId, runId }: LogViewerProps) {
@@ -19,70 +23,65 @@ export function LogViewer({ stdout, stderr, taskId, runId }: LogViewerProps) {
   const INITIAL_LINES = 1000;
   const LINES_PER_PAGE = 1000;
 
-  useEffect(() => {
-    if (!stdout && !stderr) {
-      setLines([]);
-      return;
-    }
-
-    const allLines: Array<{ type: 'stdout' | 'stderr'; text: string }> = [];
+  // Memoize the full lines array
+  const allLines = useMemo(() => {
+    const result: Array<{ type: 'stdout' | 'stderr'; text: string }> = [];
 
     if (stdout) {
-      const stdoutLines = stdout.split('\n');
-      stdoutLines.forEach(line => {
-        allLines.push({ type: 'stdout', text: line });
+      stdout.split('\n').forEach(line => {
+        result.push({ type: 'stdout', text: line });
       });
     }
 
     if (stderr) {
-      const stderrLines = stderr.split('\n');
-      stderrLines.forEach(line => {
-        allLines.push({ type: 'stderr', text: line });
+      stderr.split('\n').forEach(line => {
+        result.push({ type: 'stderr', text: line });
       });
+    }
+
+    return result;
+  }, [stdout, stderr]);
+
+  useEffect(() => {
+    if (allLines.length === 0) {
+      setLines([]);
+      setLoadedLines(0);
+      return;
     }
 
     const totalBytes = (stdout?.length || 0) + (stderr?.length || 0);
     setTotalSize(totalBytes);
 
     // Show warning for files >10MB
-    if (totalBytes > 10 * 1024 * 1024) {
-      setShowSizeWarning(true);
-    }
+    setShowSizeWarning(totalBytes > 10 * 1024 * 1024);
 
     // Only load initial lines
     const initialLines = allLines.slice(0, INITIAL_LINES);
     setLines(initialLines);
     setLoadedLines(initialLines.length);
-  }, [stdout, stderr]);
+  }, [allLines, stdout, stderr]);
 
-  const loadMoreLines = () => {
+  const loadMoreLines = useCallback(() => {
     if (loading) return;
 
     setLoading(true);
 
     // Simulate async loading
     setTimeout(() => {
-      const allLines: Array<{ type: 'stdout' | 'stderr'; text: string }> = [];
-
-      if (stdout) {
-        stdout.split('\n').forEach(line => {
-          allLines.push({ type: 'stdout', text: line });
-        });
-      }
-
-      if (stderr) {
-        stderr.split('\n').forEach(line => {
-          allLines.push({ type: 'stderr', text: line });
-        });
-      }
-
-      const newEndIndex = Math.min(loadedLines + LINES_PER_PAGE, allLines.length);
-      const newLines = allLines.slice(0, newEndIndex);
-      setLines(newLines);
-      setLoadedLines(newLines.length);
+      setLoadedLines(currentLoaded => {
+        const newEndIndex = Math.min(currentLoaded + LINES_PER_PAGE, allLines.length);
+        return newEndIndex;
+      });
       setLoading(false);
     }, 100);
-  };
+  }, [loading, allLines.length]);
+
+  // Update lines when loadedLines changes
+  useEffect(() => {
+    if (loadedLines > 0 && loadedLines <= allLines.length) {
+      setLines(allLines.slice(0, loadedLines));
+    }
+  }, [loadedLines, allLines]);
 
   const formatSize = (bytes: number): string => {
     if (bytes < 1024) return `${bytes} B`;
@@ -94,15 +93,19 @@ export function LogViewer({ stdout, stderr, taskId, runId }: LogViewerProps) {
     return <div className="text-xs text-gray-400">No output captured</div>;
   }
 
-  const allLinesCount = ((stdout?.split('\n').length || 0) + (stderr?.split('\n').length || 0));
+  const allLinesCount = allLines.length;
   const hasMore = loadedLines < allLinesCount;
 
-  const Row = ({ index, style }: { index: number; style: React.CSSProperties }) => {
+  // Row component for react-window v2
+  const RowComponent = ({ index, style, ariaAttributes }: RowComponentProps) => {
     const line = lines[index];
+    if (!line) return null;
+
     const isStderr = line.type === 'stderr';
 
     return (
       <div
+        {...ariaAttributes}
         style={style}
         className={`text-xs font-mono px-2 whitespace-pre ${
           isStderr ? 'bg-red-50 text-red-900' : 'bg-white text-gray-900'
@@ -139,15 +142,15 @@ export function LogViewer({ stdout, stderr, taskId, runId }: LogViewerProps) {
         </div>
       )}
 
-      <div className="border rounded">
-        <FixedSizeList
+      <div className="border rounded" style={{ width: '100%' }}>
+        <List
           height={400}
-          itemCount={lines.length}
-          itemSize={20}
-          width="100%"
-        >
-          {Row}
-        </FixedSizeList>
+          rowCount={lines.length}
+          rowHeight={20}
+          rowComponent={RowComponent}
+          rowProps={{}}
+          style={{ width: '100%' }}
+        />
       </div>
 
       {hasMore && (

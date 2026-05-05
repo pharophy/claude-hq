@@ -163,6 +163,62 @@ export class AdminServer {
       }
     });
 
+    // SSE route MUST come before :id route to avoid matching "stream" as an ID
+    this.app.get('/api/sessions/stream', (req: Request, res: Response) => {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
+
+      // Generate unique connection ID
+      const connectionId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      this.sseConnections.set(connectionId, { res, lastSent: 0 });
+
+      console.log(`SSE connection opened: ${connectionId} (total: ${this.sseConnections.size})`);
+
+      const sendUpdate = () => {
+        try {
+          // Check if connection is still active
+          const conn = this.sseConnections.get(connectionId);
+          if (!conn) return;
+
+          const sessions = this.sessionDb.getActiveSessions();
+          const currentState = JSON.stringify(sessions);
+
+          // Debounce: Only send if state changed AND at least 100ms passed
+          const now = Date.now();
+          if (currentState === this.lastDbState && now - conn.lastSent < 100) {
+            return;
+          }
+
+          // Send full state snapshot with event ID for deduplication
+          const eventId = `${Date.now()}-${connectionId}`;
+          res.write(`id: ${eventId}\n`);
+          res.write(`data: ${JSON.stringify({ sessions, eventId })}\n\n`);
+
+          conn.lastSent = now;
+          this.lastDbState = currentState;
+        } catch (error: any) {
+          console.error('Error streaming sessions:', {
+            error: error.message,
+            connectionId
+          });
+        }
+      };
+
+      // Send initial snapshot immediately
+      sendUpdate();
+
+      // Poll for updates every 2 seconds
+      const interval = setInterval(sendUpdate, 2000);
+
+      req.on('close', () => {
+        clearInterval(interval);
+        this.sseConnections.delete(connectionId);
+        console.log(`SSE connection closed: ${connectionId} (remaining: ${this.sseConnections.size})`);
+      });
+    });
+
     this.app.get('/api/sessions/:id', (req: Request, res: Response) => {
       try {
         const id = req.params.id as string;
@@ -238,61 +294,6 @@ export class AdminServer {
         console.error('Error searching sessions:', error);
         res.status(500).json({ error: 'Failed to search sessions' });
       }
-    });
-
-    this.app.get('/api/sessions/stream', (req: Request, res: Response) => {
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache');
-      res.setHeader('Connection', 'keep-alive');
-      res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
-
-      // Generate unique connection ID
-      const connectionId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      this.sseConnections.set(connectionId, { res, lastSent: 0 });
-
-      console.log(`SSE connection opened: ${connectionId} (total: ${this.sseConnections.size})`);
-
-      const sendUpdate = () => {
-        try {
-          // Check if connection is still active
-          const conn = this.sseConnections.get(connectionId);
-          if (!conn) return;
-
-          const sessions = this.sessionDb.getActiveSessions();
-          const currentState = JSON.stringify(sessions);
-
-          // Debounce: Only send if state changed AND at least 100ms passed
-          const now = Date.now();
-          if (currentState === this.lastDbState && now - conn.lastSent < 100) {
-            return;
-          }
-
-          // Send full state snapshot with event ID for deduplication
-          const eventId = `${Date.now()}-${connectionId}`;
-          res.write(`id: ${eventId}\n`);
-          res.write(`data: ${JSON.stringify({ sessions, eventId })}\n\n`);
-
-          conn.lastSent = now;
-          this.lastDbState = currentState;
-        } catch (error: any) {
-          console.error('Error streaming sessions:', {
-            error: error.message,
-            connectionId
-          });
-        }
-      };
-
-      // Send initial snapshot immediately
-      sendUpdate();
-
-      // Poll for updates every 2 seconds
-      const interval = setInterval(sendUpdate, 2000);
-
-      req.on('close', () => {
-        clearInterval(interval);
-        this.sseConnections.delete(connectionId);
-        console.log(`SSE connection closed: ${connectionId} (remaining: ${this.sseConnections.size})`);
-      });
     });
 
     this.app.get('/api/tasks', async (req: Request, res: Response) => {
@@ -750,8 +751,14 @@ export class AdminServer {
     });
 
     // Catch-all route - serve index.html for client-side routing (production only)
+    // Only catch non-API routes
     if (process.env.NODE_ENV === 'production') {
-      this.app.get('*', (req: Request, res: Response) => {
+      this.app.get('*', (req: Request, res: Response, next: NextFunction) => {
+        // Don't intercept API routes
+        if (req.path.startsWith('/api/')) {
+          next();
+          return;
+        }
         const clientPath = path.join(__dirname, '../../dist/client/index.html');
         res.sendFile(clientPath);
       });

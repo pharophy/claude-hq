@@ -31,7 +31,7 @@ export function SessionList() {
   useEffect(() => {
     loadSessions();
 
-    const eventSource = new EventSource('http://localhost:3737/api/sessions/stream');
+    const eventSource = new EventSource('/api/sessions/stream');
 
     eventSource.onopen = () => {
       console.log('SSE connected');

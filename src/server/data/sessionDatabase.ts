@@ -20,9 +20,11 @@ interface JsonlMessage {
   type: string;
   uuid?: string;
   timestamp?: string;
+  cwd?: string;
   message?: {
     role: 'user' | 'assistant';
     content: string | Array<{ type: string; text?: string }>;
+    model?: string;
   };
   parentUuid?: string | null;
 }
@@ -415,7 +417,7 @@ export class SessionDatabase {
         workingDirectory: cwd,
         model,
         startTime,
-        endTime,
+        endTime: endTime || undefined,
         status: 'completed',
         conversationTurns,
       };

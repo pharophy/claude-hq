@@ -1,5 +1,6 @@
 import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import path from 'path';
 import { SessionDatabase } from './data/sessionDatabase';
 import { LaunchdService } from './data/launchdService';
 import { ErrorTrackingDatabase } from './data/errorTrackingDatabase';
@@ -36,6 +37,18 @@ export class AdminServer {
       credentials: true,
     }));
     this.app.use(express.json());
+
+    // Serve static files in production
+    if (process.env.NODE_ENV === 'production') {
+      // When running via tsx, __dirname is src/server
+      // When running compiled, __dirname is dist/server/server
+      // Client files are always in dist/client
+      const clientPath = path.join(__dirname, '../../dist/client');
+      console.log('Serving static files from:', clientPath);
+      console.log('Static files exist:', require('fs').existsSync(clientPath));
+      this.app.use(express.static(clientPath));
+    }
+
     this.app.use(this.errorHandler.bind(this));
   }
 
@@ -152,7 +165,7 @@ export class AdminServer {
 
     this.app.get('/api/sessions/:id', (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const session = this.sessionDb.getSession(id);
 
         if (!session) {
@@ -169,7 +182,7 @@ export class AdminServer {
 
     this.app.get('/api/sessions/:id/summary', async (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const summary = await this.sessionDb.generateSessionSummary(id);
 
         if (!summary) {
@@ -186,7 +199,7 @@ export class AdminServer {
 
     this.app.patch('/api/sessions/:id/title', (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const { title } = req.body;
 
         if (!title || typeof title !== 'string') {
@@ -294,7 +307,7 @@ export class AdminServer {
 
     this.app.get('/api/tasks/:id', async (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const task = await this.launchdService.getTaskStatus(id);
 
         if (!task) {
@@ -312,7 +325,7 @@ export class AdminServer {
 
     this.app.get('/api/tasks/:id/runs', async (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const logs = await this.launchdService.getTaskLogs(id);
         res.json({ runs: logs });
       } catch (error) {
@@ -323,7 +336,7 @@ export class AdminServer {
 
     this.app.post('/api/tasks/:id/start', async (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const result = await this.launchdService.startTask(id);
         console.log(`Started task ${id}:`, result.message);
         res.json(result);
@@ -335,7 +348,7 @@ export class AdminServer {
 
     this.app.post('/api/tasks/:id/stop', async (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const result = await this.launchdService.stopTask(id);
         res.json(result);
       } catch (error) {
@@ -346,7 +359,7 @@ export class AdminServer {
 
     this.app.post('/api/tasks/:id/load', async (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const { plistPath } = req.body;
 
         if (!plistPath) {
@@ -364,7 +377,7 @@ export class AdminServer {
 
     this.app.post('/api/tasks/:id/unload', async (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const { plistPath } = req.body;
 
         if (!plistPath) {
@@ -382,7 +395,7 @@ export class AdminServer {
 
     this.app.get('/api/logs/:taskId/:runId', async (req: Request, res: Response) => {
       try {
-        const { taskId, runId } = req.params;
+        const taskId = req.params.taskId as string; const runId = req.params.runId as string;
         const { offset, limit } = req.query;
 
         const log = await this.launchdService.getTaskLog(taskId, runId);
@@ -435,7 +448,7 @@ export class AdminServer {
 
     this.app.get('/api/logs/:taskId/:runId/search', async (req: Request, res: Response) => {
       try {
-        const { taskId, runId } = req.params;
+        const taskId = req.params.taskId as string; const runId = req.params.runId as string;
         const { query } = req.query;
 
         if (!query || typeof query !== 'string') {
@@ -461,7 +474,7 @@ export class AdminServer {
 
     this.app.get('/api/logs/:taskId/:runId/download', async (req: Request, res: Response) => {
       try {
-        const { taskId, runId } = req.params;
+        const taskId = req.params.taskId as string; const runId = req.params.runId as string;
         const log = await this.launchdService.getTaskLog(taskId, runId);
 
         if (!log) {
@@ -517,7 +530,7 @@ export class AdminServer {
 
     this.app.get('/api/directories/:path/items', async (req: Request, res: Response) => {
       try {
-        const dirPath = decodeURIComponent(req.params.path);
+        const dirPath = decodeURIComponent(req.params.path as string);
         const sessions = this.sessionDb.getActiveSessions({ workingDirectory: dirPath });
         const tasks = await this.launchdService.listTasks();
         const filteredTasks = tasks.filter(t => t.workingDirectory?.startsWith(dirPath));
@@ -665,7 +678,7 @@ export class AdminServer {
 
     this.app.post('/api/errors/:id/dismiss', (req: Request, res: Response) => {
       try {
-        const { id } = req.params;
+        const id = req.params.id as string;
         const success = this.errorDb.dismissError(id);
 
         if (!success) {
@@ -682,7 +695,7 @@ export class AdminServer {
 
     this.app.post('/api/errors/dismiss-all/:taskId', (req: Request, res: Response) => {
       try {
-        const { taskId } = req.params;
+        const taskId = req.params.taskId as string;
         const count = this.errorDb.dismissAllForTask(taskId);
         res.json({ count });
       } catch (error) {
@@ -735,6 +748,14 @@ export class AdminServer {
         res.status(500).json({ error: 'Failed to scan logs' });
       }
     });
+
+    // Catch-all route - serve index.html for client-side routing (production only)
+    if (process.env.NODE_ENV === 'production') {
+      this.app.get('*', (req: Request, res: Response) => {
+        const clientPath = path.join(__dirname, '../../dist/client/index.html');
+        res.sendFile(clientPath);
+      });
+    }
   }
 
   start(): void {

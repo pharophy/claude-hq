@@ -288,6 +288,8 @@ export class ErrorTrackingDatabase {
   }
 
   private calculateFailureRate(taskLabel: string): number {
+    if (!this.db) return 0;
+
     try {
       const errorCount = this.db.prepare('SELECT COUNT(*) as count FROM task_errors WHERE task_label = ?').get(taskLabel) as { count: number };
 

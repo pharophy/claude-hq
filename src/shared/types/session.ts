@@ -6,6 +6,7 @@ export interface Session {
   endTime?: Date;
   status: 'active' | 'idle' | 'tool_execution' | 'completed';
   conversationTurns: number;
+  customTitle?: string;
 }
 
 export interface SessionDetail extends Session {

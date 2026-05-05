@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
-import { FixedSizeList as List } from 'react-window';
+import * as ReactWindow from 'react-window';
+
+const FixedSizeList = (ReactWindow as any).FixedSizeList;
 
 interface LogViewerProps {
   stdout?: string;
@@ -138,14 +140,14 @@ export function LogViewer({ stdout, stderr, taskId, runId }: LogViewerProps) {
       )}
 
       <div className="border rounded">
-        <List
+        <FixedSizeList
           height={400}
           itemCount={lines.length}
           itemSize={20}
           width="100%"
         >
           {Row}
-        </List>
+        </FixedSizeList>
       </div>
 
       {hasMore && (

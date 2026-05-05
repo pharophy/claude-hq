@@ -23,15 +23,61 @@ export function SessionList() {
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
   const [folders, setFolders] = useState<string[]>([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [sseConnected, setSseConnected] = useState(false);
+  const [eventCache, setEventCache] = useState<Map<string, number>>(new Map());
   const pageSize = 20;
 
   useEffect(() => {
     loadSessions();
+
     const eventSource = new EventSource('http://localhost:3737/api/sessions/stream');
+
+    eventSource.onopen = () => {
+      console.log('SSE connected');
+      setSseConnected(true);
+    };
+
+    eventSource.onerror = () => {
+      console.log('SSE disconnected, reconnecting...');
+      setSseConnected(false);
+    };
+
     eventSource.onmessage = (event) => {
       const data = JSON.parse(event.data);
+      const eventId = data.eventId || event.lastEventId;
+
+      // Deduplicate events
+      if (eventId) {
+        const now = Date.now();
+
+        // Clean up old entries (older than 1 second)
+        setEventCache(cache => {
+          const newCache = new Map(cache);
+          for (const [id, timestamp] of newCache.entries()) {
+            if (now - timestamp > 1000) {
+              newCache.delete(id);
+            }
+          }
+
+          // Check if already processed
+          if (newCache.has(eventId)) {
+            return newCache;
+          }
+
+          // Add to cache
+          newCache.set(eventId, now);
+          return newCache;
+        });
+
+        // Skip if already processed
+        if (eventCache.has(eventId)) {
+          return;
+        }
+      }
+
       setActiveSessions(data.sessions);
     };
+
     return () => eventSource.close();
   }, []);
 
@@ -253,6 +299,14 @@ export function SessionList() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
+      {/* Connection Status */}
+      <div className="flex items-center gap-2 text-sm">
+        <span className={`inline-block w-2 h-2 rounded-full ${sseConnected ? 'bg-green-500' : 'bg-yellow-500'}`}></span>
+        <span className="text-gray-600">
+          {sseConnected ? 'Live updates connected' : 'Reconnecting...'}
+        </span>
+      </div>
+
       {/* Filter */}
       <div className="flex items-center gap-3">
         <label className="text-sm font-medium text-gray-700">Folder:</label>

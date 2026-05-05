@@ -91,20 +91,20 @@
 
 ## 12. SSE Race Condition Fixes - Server
 
-- [ ] 12.1 Add connection ID generation and tracking to SSE endpoint
-- [ ] 12.2 Implement 100ms debounce on database polling for SSE updates
-- [ ] 12.3 Add connection state tracking map (connectionId -> isActive)
-- [ ] 12.4 Filter out events for closed connections before sending
-- [ ] 12.5 Send full state snapshot on new connection instead of incremental updates
-- [ ] 12.6 Clean up connection tracking on client disconnect
+- [x] 12.1 Add connection ID generation and tracking to SSE endpoint
+- [x] 12.2 Implement 100ms debounce on database polling for SSE updates
+- [x] 12.3 Add connection state tracking map (connectionId -> isActive)
+- [x] 12.4 Filter out events for closed connections before sending
+- [x] 12.5 Send full state snapshot on new connection instead of incremental updates
+- [x] 12.6 Clean up connection tracking on client disconnect
 
 ## 13. SSE Race Condition Fixes - Client
 
-- [ ] 13.1 Add event deduplication cache on client (Map<eventId, timestamp>)
-- [ ] 13.2 Implement event ID checking before processing
-- [ ] 13.3 Add 1-second expiration for deduplication cache entries
-- [ ] 13.4 Request full state refresh on SSE reconnect
-- [ ] 13.5 Add connection state indicator in UI (connected/reconnecting)
+- [x] 13.1 Add event deduplication cache on client (Map<eventId, timestamp>)
+- [x] 13.2 Implement event ID checking before processing
+- [x] 13.3 Add 1-second expiration for deduplication cache entries
+- [x] 13.4 Request full state refresh on SSE reconnect
+- [x] 13.5 Add connection state indicator in UI (connected/reconnecting)
 
 ## 14. Log Viewer Memory Fixes - Server
 

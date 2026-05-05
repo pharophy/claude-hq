@@ -1,13 +1,54 @@
 # Claude Code Admin Interface
 
-Web-based administration interface for monitoring Claude Code sessions, scheduled tasks, and error tracking.
+A powerful web-based dashboard for managing your Claude Code workflow, monitoring scheduled tasks, and tracking session history.
+
+![Sessions View](./docs/admin-interface-screenshot.png)
+*Real-time session monitoring with live status updates*
+
+![Tasks View](./docs/tasks-view-screenshot.png)
+*Control and monitor scheduled tasks with detailed logs*
+
+## Why Use This?
+
+**Visibility & Control**
+- Monitor all your Claude Code sessions in real-time with live status updates
+- View complete conversation history and search through past sessions
+- Control scheduled tasks (start, stop, view logs) from a single interface
+
+**Productivity Gains**
+- Quickly find past sessions by directory, model, or content
+- Track error patterns across scheduled tasks to identify recurring issues
+- Organize sessions by project directory for better context switching
+
+**Reliability**
+- Auto-start as a system service - always available when you need it
+- Real-time error tracking for scheduled tasks with dismissal workflow
+- Health monitoring for databases and background services
+
+**Zero Configuration**
+- Installs as a macOS launchd service with one command
+- Automatically discovers Claude Code sessions and scheduled tasks
+- Works alongside Claude Code CLI with no conflicts
 
 ## Features
 
-- **Session Management**: View active and historical Claude Code sessions with real-time updates
-- **Task Monitoring**: Monitor launchd tasks with status, logs, and control operations
-- **Error Tracking**: Dashboard for failed scheduled tasks with dismissal and grouping
-- **Directory Organization**: Hierarchical view of sessions and tasks by working directory
+### Session Management
+- **Live Updates**: Real-time SSE connection shows active sessions as they happen
+- **Rich History**: Search and filter through all past conversations
+- **Custom Titles**: Rename sessions for better organization
+- **Directory Tree**: Browse sessions organized by working directory
+
+### Task Monitoring
+- **Full Control**: Start, stop, and monitor launchd tasks from the UI
+- **Live Logs**: View stdout/stderr with virtualized scrolling for large logs
+- **Run History**: Track execution history with timestamps and exit codes
+- **Smart Pagination**: Load logs incrementally for better performance
+
+### Error Tracking
+- **Grouped View**: See errors organized by task with failure counts
+- **Dismissal Workflow**: Mark errors as handled to keep the dashboard clean
+- **Failure Patterns**: Identify tasks that fail frequently
+- **Detailed Context**: View full error messages and stack traces
 
 ## Setup
 
